@@ -1,7 +1,7 @@
 # Airforce Strike
 
 เกมยิงเครื่องบินแนวตั้ง (สไตล์ 1942 / Raiden) — HTML5 Canvas + vanilla JS + Vite
-ไม่มีไฟล์ภาพ/เสียงภายนอก: กราฟิกวาดด้วย Canvas API, เสียงสังเคราะห์ด้วย Web Audio API
+ไม่มีไฟล์ภาพ/เสียงภายนอก: กราฟิกวาดด้วย Canvas API, เพลงและเสียงสังเคราะห์ด้วย Web Audio API
 
 ## เล่นทันที
 **เล่นบนเว็บ:** https://ppptkpb-alt.github.io/airforce-plane-shooter-test/ (คอมและมือถือ, อัปเดตอัตโนมัติทุกครั้งที่ push ขึ้น `main`)
@@ -26,7 +26,7 @@ npm test         # เทสต์กฎเกมและ input (node --test)
 | Space (กดค้าง) | ยิง (และเริ่มเกมที่หน้าแรก) |
 | Enter | ไปต่อในหน้าสรุปด่าน / ข้ามฉากจบ (Space ไม่ข้าม กันกดยิงค้างแล้วข้ามโดยไม่ตั้งใจ) |
 | B | ระเบิดพิเศษ (ล้างกระสุนศัตรูทั้งจอ) |
-| P / Esc | หยุดชั่วคราว (Q = กลับหน้าแรก) — ในจอ Pause แตะ/คลิกปุ่มบนจอได้ |
+| P / Esc | หยุดชั่วคราว (Q = กลับหน้าแรก) — ในจอ Pause แตะ/คลิกปุ่มบนจอได้, ปรับเสียงเพลง ← → / เอฟเฟกต์ ↑ ↓ หรือลากแถบ |
 | M | เปิด/ปิดเสียง (จำค่าไว้ครั้งถัดไป) |
 | มือถือ | ลากนิ้วเพื่อบิน, ยิงอัตโนมัติ, ปุ่ม BOMB / pause บนจอ |
 
@@ -83,16 +83,16 @@ phase 2 เกลียว 4 แขน · phase 3 เรียก **kamikaze ค
 play.bat           ดับเบิลคลิกเล่นเกม (build ให้ถ้ายังไม่มี dist/)
 build.bat          build ใหม่หลังแก้โค้ด แล้วเปิดเกม
 vite.config.js     ปลั๊กอินฝัง JS ลง dist/index.html ไฟล์เดียว (เปิดผ่าน file:// ได้)
-test/              เทสต์ (score, waves, collision, input)
+test/              เทสต์ (score, waves, collision, input, เพลง, ภาพลื่น)
 src/
   config.js        ค่าบาลานซ์ทั้งหมด (ความเร็ว, HP, damage, fire rate, ...)
   levels.js        4 ด่าน: ธีม, ความยาก, timeline ของ wave, บอส
   main.js          bootstrap
-  core/            loop (fixed timestep), input, screen (scaling), pool, audio, storage
+  core/            loop (fixed timestep), input, screen (scaling), pool, audio, music (เพลง), interpolate (ภาพลื่น), storage
   game/            game (state machine), world (กฎเกม), waves, collision, score
   entities/        player, enemy, boss, bullet, powerup, particle (effects)
   render/          renderer, sprites (วาดทุกอย่าง), background (parallax)
-  ui/              hud, screens, ending (คัตซีนฉากจบ)
+  ui/              hud, screens, ending (คัตซีนฉากจบ), fps
 ```
 
 ปรับบาลานซ์ที่ `src/config.js` และเพิ่ม/แก้ wave ที่ `src/levels.js` (ดูคำอธิบาย formation ที่หัวไฟล์)
@@ -113,5 +113,7 @@ src/
 
 ถ้าเคยเปิด God Mode ในเกมนั้น คะแนนจะ**ไม่ถูกบันทึกเป็น HI-SCORE**
 (ปุ่มอื่นนอกจาก F2 ไม่มีผลถ้ายังไม่เปิดโหมด)
+
+วัด FPS: เติม `?fps` ท้าย URL (ใช้บนมือถือได้)
 
 ทดสอบผ่าน console ได้ด้วย: `__game` คือ object หลักของเกม

@@ -186,16 +186,24 @@ export const CONFIG = {
 
   // ปุ่มเมนูที่แตะ/คลิกได้ (พิกัดตรรกะ, x/y = มุมซ้ายบน)
   menu: {
-    resume: { x: 140, y: 350, w: 200, h: 46 },
-    mute: { x: 140, y: 408, w: 200, h: 46 },
-    quit: { x: 140, y: 466, w: 200, h: 46 },
+    resume: { x: 100, y: 270, w: 280, h: 46 },
+    music: { x: 100, y: 328, w: 280, h: 46 },
+    sfx: { x: 100, y: 386, w: 280, h: 46 },
+    mute: { x: 100, y: 444, w: 280, h: 46 },
+    quit: { x: 100, y: 502, w: 280, h: 46 },
+    sliderBar: { x: 215, w: 110 }, // ช่วงแถบเลื่อนใน music/sfx
     giveUp: { x: 140, y: 540, w: 200, h: 46 },
   },
 
   audio: {
     masterVolume: 0.35,
+    defaultMusic: 0.6, // ค่าเริ่มต้นของแถบปรับเสียง (0–1)
+    defaultSfx: 1,
+    musicBoost: 1.8, // ชดเชยเพลงที่สังเคราะห์มาเบากว่าเอฟเฟกต์
   },
 
   storageKey: 'airforce-shooter-highscore',
   mutedKey: 'airforce-shooter-muted',
+  musicVolumeKey: 'airforce-shooter-music-volume',
+  sfxVolumeKey: 'airforce-shooter-sfx-volume',
 };

@@ -57,6 +57,8 @@ export class Input {
     this.dragLast = { x: 0, y: 0 };
     this.touchDelta = { x: 0, y: 0 };
     this.tapPos = { x: 0, y: 0 }; // ตำแหน่งแตะ/คลิกล่าสุด (พิกัดตรรกะ)
+    this.heldPointerId = null; // นิ้ว/เมาส์ที่กดค้างอยู่ (ใช้ลากแถบปรับเสียง)
+    this.pointerPos = { x: 0, y: 0 };
     this.gameButtons = false; // ปุ่ม BOMB/pause บนจอทำงานเฉพาะตอนเล่น (Game เป็นคนตั้ง)
     this.gestureListeners = [];
     this.blurListeners = [];
@@ -103,6 +105,7 @@ export class Input {
   onBlur() {
     this.heldCodes.clear();
     this.dragPointerId = null;
+    this.heldPointerId = null;
     for (const fn of this.blurListeners) fn();
   }
 
@@ -112,6 +115,8 @@ export class Input {
     const p = this.screen.toLogical(e.clientX, e.clientY);
     this.pressedActions.add('tap');
     this.tapPos = p;
+    this.pointerPos = p;
+    this.heldPointerId = e.pointerId;
 
     if (e.pointerType === 'mouse') return; // เมาส์ใช้แค่คลิกเมนู
     this.touchMode = true;
@@ -133,6 +138,7 @@ export class Input {
   }
 
   onPointerMove(e) {
+    if (e.pointerId === this.heldPointerId) this.pointerPos = this.screen.toLogical(e.clientX, e.clientY);
     if (e.pointerId !== this.dragPointerId) return;
     e.preventDefault();
     const d = this.screen.toLogicalDelta(e.clientX - this.dragLast.x, e.clientY - this.dragLast.y);
@@ -143,6 +149,7 @@ export class Input {
   }
 
   onPointerUp(e) {
+    if (e.pointerId === this.heldPointerId) this.heldPointerId = null;
     if (e.pointerId === this.dragPointerId) this.dragPointerId = null;
   }
 
@@ -160,6 +167,10 @@ export class Input {
   // เพิ่งแตะ/คลิกในกรอบปุ่มเมนู
   tapped(rect) {
     return this.pressed('tap') && inRect(this.tapPos, rect);
+  }
+
+  get pointerHeld() {
+    return this.heldPointerId !== null;
   }
 
   get touching() {

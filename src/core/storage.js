@@ -9,6 +9,24 @@ export function loadHighScore() {
   }
 }
 
+// ระดับเสียง 0–1
+export function loadVolume(key, fallback) {
+  try {
+    const v = parseFloat(localStorage.getItem(key));
+    return v >= 0 && v <= 1 ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveVolume(key, value) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // storage ใช้ไม่ได้ — ข้ามไป
+  }
+}
+
 export function loadMuted() {
   try {
     return localStorage.getItem(CONFIG.mutedKey) === '1';

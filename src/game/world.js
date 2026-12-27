@@ -56,6 +56,19 @@ export class World {
     this.fx.clear();
   }
 
+  // กลุ่ม object ที่เคลื่อนที่ (ให้ Interpolator วาดลื่นบนจอรีเฟรชสูง)
+  get movers() {
+    return [
+      [this.player],
+      this.playerBullets.active,
+      this.enemyBullets.active,
+      this.enemies,
+      this.powerups,
+      this.fx.pool.active,
+      this.boss ? [this.boss] : [],
+    ];
+  }
+
   get gameOver() {
     return !this.player.alive && this.player.lives <= 0 && this.respawnTimer <= 0;
   }

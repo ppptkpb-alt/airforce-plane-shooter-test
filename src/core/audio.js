@@ -1,5 +1,8 @@
 import { CONFIG } from '../config.js';
-import { loadMuted, saveMuted } from './storage.js';
+import { loadMuted, saveMuted, loadVolume, saveVolume } from './storage.js';
+import { Music } from './music.js';
+
+const VOLUME_KEYS = { music: CONFIG.musicVolumeKey, sfx: CONFIG.sfxVolumeKey };
 
 // เสียงทั้งหมดสังเคราะห์ด้วย Web Audio API (ไม่มีไฟล์เสียง)
 // AudioContext ถูกสร้างหลัง user gesture ครั้งแรก (ข้อบังคับของเบราว์เซอร์)
@@ -21,9 +24,16 @@ export class Audio {
     this.master = null;
     this.muted = loadMuted();
     this.lastPlayed = {};
+    this.volume = {
+      music: loadVolume(VOLUME_KEYS.music, CONFIG.audio.defaultMusic),
+      sfx: loadVolume(VOLUME_KEYS.sfx, CONFIG.audio.defaultSfx),
+    };
+    this.music = new Music(this);
+    this.musicHeld = false; // เงียบเพลงตอนสลับไปหน้าต่างอื่น จนกว่าจะกด/แตะอีกครั้ง
   }
 
   unlock() {
+    this.musicHeld = false;
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
       return;
@@ -40,6 +50,14 @@ export class Audio {
     this.master.connect(comp);
     comp.connect(this.ctx.destination);
 
+    // แยกสาย เพลง / เอฟเฟกต์ เพื่อปรับระดับเสียงอิสระ
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.gain.value = this.volume.music * CONFIG.audio.musicBoost;
+    this.musicBus.connect(this.master);
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = this.volume.sfx;
+    this.sfxBus.connect(this.master);
+
     // white noise buffer 1 วินาที ใช้ร่วมกันทุกเสียงระเบิด
     const len = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -54,6 +72,26 @@ export class Audio {
     return this.muted;
   }
 
+  // kind: 'music' | 'sfx' — ปัดเป็นขั้นละ 10%, คืน true ถ้าค่าเปลี่ยน
+  setVolume(kind, value) {
+    const v = Math.round(Math.max(0, Math.min(1, value)) * 10) / 10;
+    if (v === this.volume[kind]) return false;
+    this.volume[kind] = v;
+    saveVolume(VOLUME_KEYS[kind], v);
+    if (this.ctx) {
+      if (kind === 'music') this.musicBus.gain.value = v * CONFIG.audio.musicBoost;
+      else this.sfxBus.gain.value = v;
+    }
+    return true;
+  }
+
+  // เรียกทุก step: เล่นเพลงต่อ
+  updateMusic(track, transpose) {
+    this.music.setTrack(track, transpose);
+    if (!this.ctx || this.muted || this.musicHeld || this.volume.music === 0 || this.ctx.state !== 'running') return;
+    this.music.update(this.ctx.currentTime);
+  }
+
   play(name) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
@@ -66,26 +104,26 @@ export class Audio {
 
   // ---------------------------------------------------------------- building blocks
 
-  env(t, peak, attack, decay) {
+  env(t, peak, attack, decay, out = this.sfxBus) {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-    g.connect(this.master);
+    g.connect(out);
     return g;
   }
 
-  tone(t, type, f0, f1, dur, peak, attack = 0.005) {
+  tone(t, type, f0, f1, dur, peak, attack = 0.005, out = this.sfxBus) {
     const o = this.ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
     if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
-    o.connect(this.env(t, peak, attack, dur));
+    o.connect(this.env(t, peak, attack, dur, out));
     o.start(t);
     o.stop(t + attack + dur + 0.05);
   }
 
-  noiseBurst(t, dur, peak, filterType, f0, f1, q = 1) {
+  noiseBurst(t, dur, peak, filterType, f0, f1, q = 1, out = this.sfxBus) {
     const src = this.ctx.createBufferSource();
     src.buffer = this.noise;
     src.loop = true;
@@ -95,7 +133,7 @@ export class Audio {
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     src.connect(f);
-    f.connect(this.env(t, peak, 0.005, dur));
+    f.connect(this.env(t, peak, 0.005, dur, out));
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.1);
   }

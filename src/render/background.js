@@ -231,7 +231,7 @@ export class Background {
     const theme = THEMES[name] || THEMES.tropical;
     this.theme = theme;
     this.seaTile = makeSeaTile(theme);
-    this.seaOffset = 0;
+    this.sea = { x: 0, y: 0 }; // y = ระยะเลื่อนของ tile ทะเล
 
     // cache ภาพเกาะ/เมฆไว้หลายแบบแล้วสุ่มใช้ซ้ำ
     const islandArt = [];
@@ -261,8 +261,13 @@ export class Background {
     this.snowTime = 0;
   }
 
+  // ชิ้นส่วนที่เลื่อน (ให้ Interpolator วาดลื่นบนจอรีเฟรชสูง)
+  get movers() {
+    return [[this.sea], this.islands.items, this.cloudsLow.items, this.cloudsHigh.items, this.snow];
+  }
+
   update(dt) {
-    this.seaOffset = (this.seaOffset + CONFIG.background.seaSpeed * this.speedMul * dt) % SEA_TILE_H;
+    this.sea.y = (this.sea.y + CONFIG.background.seaSpeed * this.speedMul * dt) % SEA_TILE_H;
     this.islands.update(dt, this.speedMul);
     this.cloudsLow.update(dt, this.speedMul);
     this.cloudsHigh.update(dt, this.speedMul);
@@ -283,8 +288,9 @@ export class Background {
 
   drawBack(ctx) {
     // ทะเล: วาด tile ซ้ำแนวตั้ง
-    for (let y = this.seaOffset - SEA_TILE_H; y < H; y += SEA_TILE_H) {
-      ctx.drawImage(this.seaTile, 0, Math.floor(y));
+    // (ยืดเกินมา 1px ให้แผ่นถัดไปทับ กันเห็นรอยต่อเมื่อ y ไม่เป็นจำนวนเต็ม)
+    for (let y = this.sea.y - SEA_TILE_H; y < H; y += SEA_TILE_H) {
+      ctx.drawImage(this.seaTile, 0, y, this.seaTile.width, SEA_TILE_H + 1);
     }
     // ไล่สีให้ด้านล่างเข้มขึ้นเล็กน้อย
     const grad = ctx.createLinearGradient(0, 0, 0, H);

@@ -8,6 +8,7 @@ import { Hud } from '../ui/hud.js';
 import * as Screens from '../ui/screens.js';
 import { Audio } from '../core/audio.js';
 import { Ending } from '../ui/ending.js';
+import { Interpolator } from '../core/interpolate.js';
 
 const SC = CONFIG.stage;
 const MENU = CONFIG.menu;
@@ -18,6 +19,7 @@ const TITLE_INPUT_LOCK = 0.5; // กันกดต่อเนื่องจ�
 const STAGE_CLEAR_BONUS = 5000;
 const CONTINUE_TIME = 10; // นับถอยหลัง 9 → 0
 const CONTINUE_INPUT_LOCK = 1;
+const ENDING_MUSIC_DELAY = 2.6; // รอ fanfare จบก่อนขึ้นเพลง
 const BOSS_PHASES = ['warning', 'boss', 'bossDead'];
 
 // state machine หลัก:
@@ -48,10 +50,13 @@ export class Game {
     this.deathPhase = null;
     this.bossCheckpoint = false; // จบ intro แล้วข้ามไปบอสเลย (continue ตอนตายที่บอส)
     this.lastTick = 0;
+    this.interpolator = new Interpolator();
+    this.slider = null; // แถบปรับเสียงที่กำลังลาก: 'music' | 'sfx'
 
     input.onGesture(() => this.audio.unlock());
     // สลับแท็บ/หน้าต่าง → หยุดเกมอัตโนมัติ
     input.onBlurEvent(() => {
+      this.audio.musicHeld = true;
       if (this.state === 'playing') this.setState('paused');
     });
   }
@@ -178,10 +183,45 @@ export class Game {
     return Math.max(0, Math.ceil(CONTINUE_TIME - 1 - this.stateTime));
   }
 
+  // เพลงที่ควรเล่นตอนนี้ (null = เงียบ ให้เสียงเตือน/jingle เด่น)
+  get musicTrack() {
+    switch (this.state) {
+      case 'title':
+      case 'victory':
+        return 'title';
+      case 'ending':
+        return this.stateTime > ENDING_MUSIC_DELAY ? 'title' : null;
+      case 'playing':
+      case 'paused':
+        if (this.stagePhase === 'boss') return 'boss';
+        return BOSS_PHASES.includes(this.stagePhase) ? null : this.stage.theme;
+      default:
+        return null;
+    }
+  }
+
   // ---------------------------------------------------------------- update
+
+  // ปรับเสียงในจอ Pause: ลากแถบ หรือ ←/→ = เพลง, ↑/↓ = เอฟเฟกต์
+  updateVolume() {
+    const { input, audio } = this;
+    for (const kind of ['music', 'sfx']) if (input.tapped(MENU[kind])) this.slider = kind;
+    if (this.slider) {
+      const bar = MENU.sliderBar;
+      if (audio.setVolume(this.slider, (input.pointerPos.x - bar.x) / bar.w)) audio.play('tick');
+      if (!input.pointerHeld) this.slider = null;
+    }
+    const step = (kind, up, down) => {
+      const d = (input.pressed(up) ? 0.1 : 0) - (input.pressed(down) ? 0.1 : 0);
+      if (d && audio.setVolume(kind, audio.volume[kind] + d)) audio.play('tick');
+    };
+    step('music', 'right', 'left');
+    step('sfx', 'up', 'down');
+  }
 
   update(dt) {
     const input = this.input;
+    this.interpolator.snapshot([...this.world.movers, ...this.background.movers]);
     this.stateTime += dt;
     this.background.update(dt);
     if (input.pressed('mute')) this.audio.toggleMute();
@@ -204,6 +244,7 @@ export class Game {
 
       case 'paused':
         // แตะนอกปุ่มไม่มีผล กันเผลอกลับเข้าเล่นตอนจะกดปุ่มอื่น
+        this.updateVolume();
         if (input.tapped(MENU.mute)) this.audio.toggleMute();
         if (input.pressed('quit') || input.tapped(MENU.quit)) {
           this.world.score.commit();
@@ -256,6 +297,8 @@ export class Game {
       }
     }
 
+    const track = this.musicTrack;
+    this.audio.updateMusic(track, track === 'boss' ? this.stageIndex : 0); // เพลงบอสคีย์สูงขึ้นทุกด่าน
     input.endStep();
   }
 
@@ -363,7 +406,13 @@ export class Game {
 
   // ---------------------------------------------------------------- render
 
-  render() {
+  render(alpha = 1) {
+    this.interpolator.apply([...this.world.movers, ...this.background.movers], alpha);
+    this.draw();
+    this.interpolator.restore();
+  }
+
+  draw() {
     const ctx = this.renderer.ctx;
     const touch = this.input.touchMode;
     const t = this.stateTime;
@@ -402,7 +451,7 @@ export class Game {
     const ready = this.stateTime > (this.state === 'victory' ? VICTORY_INPUT_LOCK : SCREEN_INPUT_LOCK);
     switch (this.state) {
       case 'paused':
-        Screens.drawPause(ctx, this.audio.muted, touch);
+        Screens.drawPause(ctx, this.audio, touch);
         break;
       case 'stageClear':
         Screens.drawStageClear(ctx, t, { ...this.summary, ready }, touch);

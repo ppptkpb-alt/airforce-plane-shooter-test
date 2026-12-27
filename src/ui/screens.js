@@ -30,6 +30,21 @@ function button(ctx, r, label, color = '#ffffff') {
   text(ctx, label, r.x + r.w / 2, r.y + r.h / 2, 15, color, 'center');
 }
 
+function slider(ctx, r, label, value) {
+  const bar = CONFIG.menu.sliderBar;
+  const y = r.y + r.h / 2;
+  panel(ctx, r.x, r.y, r.w, r.h);
+  text(ctx, label, r.x + 14, y, 13, '#ffffff');
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(bar.x, y - 3, bar.w, 6);
+  ctx.fillStyle = '#ffcf6b';
+  ctx.fillRect(bar.x, y - 3, bar.w * value, 6);
+  ctx.beginPath();
+  ctx.arc(bar.x + bar.w * value, y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  text(ctx, `${Math.round(value * 100)}%`, r.x + r.w - 10, y, 11, '#cfe6ff', 'right');
+}
+
 // หัวข้อใหญ่สีโลหะ
 export function bigTitle(ctx, str, y, size, c0 = '#ffffff', c1 = '#8fb8de') {
   ctx.font = `900 ${size}px ${FONT}`;
@@ -138,12 +153,14 @@ export function drawBossWarning(ctx, t, bossName) {
   ctx.restore();
 }
 
-export function drawPause(ctx, muted, touch) {
+export function drawPause(ctx, audio, touch) {
   dim(ctx, 0.6);
-  bigTitle(ctx, 'PAUSED', H / 2 - 60, 52);
+  bigTitle(ctx, 'PAUSED', 215, 52);
   const key = (k) => (touch ? '' : `  (${k})`);
   button(ctx, CONFIG.menu.resume, `เล่นต่อ${key('P / ESC')}`, '#ffe36b');
-  button(ctx, CONFIG.menu.mute, `เสียง: ${muted ? 'ปิด' : 'เปิด'}${key('M')}`);
+  slider(ctx, CONFIG.menu.music, `เพลง${key('← →')}`, audio.volume.music);
+  slider(ctx, CONFIG.menu.sfx, `เอฟเฟกต์${key('↑ ↓')}`, audio.volume.sfx);
+  button(ctx, CONFIG.menu.mute, `เสียง: ${audio.muted ? 'ปิด' : 'เปิด'}${key('M')}`);
   button(ctx, CONFIG.menu.quit, `กลับหน้าแรก${key('Q')}`);
 }
 

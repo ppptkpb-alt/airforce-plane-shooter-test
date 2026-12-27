@@ -1,4 +1,5 @@
 // Fixed-timestep game loop: update ด้วย dt คงที่, render ทุกเฟรมของ requestAnimationFrame
+// frameMs / frameStart: เวลาระหว่างเฟรม และเวลาที่เริ่มทำงานเฟรมนี้ (ให้ตัววัด FPS ใช้)
 export class GameLoop {
   constructor({ step, maxFrameTime, update, render }) {
     this.step = step;
@@ -20,8 +21,10 @@ export class GameLoop {
 
   frame(now) {
     if (!this.running) return;
+    this.frameStart = performance.now();
     // clamp กัน "spiral of death" เมื่อแท็บถูกพักหรือเครื่องกระตุก
     const frameTime = Math.min((now - this.lastTime) / 1000, this.maxFrameTime);
+    this.frameMs = now - this.lastTime;
     this.lastTime = now;
     this.accumulator += frameTime;
 
