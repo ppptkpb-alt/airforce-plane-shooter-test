@@ -74,7 +74,7 @@ export class Hud {
     if (continues > 0) text(ctx, `CONTINUE x${continues}`, W - 12, 70, 10, '#ff9a9a', 'right');
 
     // HP
-    const hpRatio = p.hp / CONFIG.player.maxHp;
+    const hpRatio = p.hp / p.maxHp;
     const low = hpRatio < 0.3;
     text(ctx, 'HP', 12, 52, 11, low ? '#ff6b6b' : '#b8f7c8');
     bar(ctx, 32, 47, 130, 9, hpRatio, low ? '#ff8a8a' : '#7dffa0', low ? '#c0262b' : '#18a74a');
@@ -95,7 +95,7 @@ export class Hud {
       ctx.save();
       ctx.translate(18 + i * 22, baseY - 34);
       ctx.scale(0.42, 0.42);
-      drawPlayer(ctx, 0, 0, 0, 0, false, false);
+      drawPlayer(ctx, 0, 0, 0, 0, false, false, p.plane.id);
       ctx.restore();
     }
     for (let i = 0; i < p.bombs; i++) bombIcon(ctx, 18 + i * 17, baseY - 8);

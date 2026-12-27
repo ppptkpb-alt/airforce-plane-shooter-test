@@ -17,16 +17,22 @@ export const CONFIG = {
   ],
   defaultMode: 1,
 
+  // เครื่องบินให้เลือก: speed/fireRate/damage เป็นตัวคูณจากค่าใน player/weapons
+  planes: [
+    { id: 'falcon', label: 'อินทรี', desc: 'สมดุลทุกด้าน', speed: 1, maxHp: 100, fireRate: 1, damage: 1, startBombs: 2 },
+    { id: 'swift', label: 'นางแอ่น', desc: 'เร็ว ยิงรัว แต่เกราะบาง', speed: 1.22, maxHp: 75, fireRate: 1.15, damage: 1, startBombs: 2 },
+    { id: 'titan', label: 'กระทิง', desc: 'เกราะหนา ยิงแรง แต่ช้า', speed: 0.82, maxHp: 140, fireRate: 0.9, damage: 1.2, startBombs: 3 },
+  ],
+  scoreboardSize: 10,
+
   player: {
     speed: 300,
     hitRadius: 6, // hitbox เล็กกว่าตัวเครื่อง (สไตล์ shmup)
     pickupRadius: 28,
-    maxHp: 100,
     lives: 3,
     invulnTime: 2, // อมตะหลังโดนยิง
     respawnInvulnTime: 3,
     blinkInterval: 0.08,
-    startBombs: 2,
     maxBombs: 6,
     startX: 240,
     startY: 620,
@@ -238,6 +244,10 @@ export const CONFIG = {
       { x: 188, y: 408, w: 104, h: 34 },
       { x: 292, y: 408, w: 104, h: 34 },
     ],
+    planePrev: { x: 50, y: 236, w: 70, h: 70 },
+    planeNext: { x: 360, y: 236, w: 70, h: 70 },
+    scores: { x: 100, y: 660, w: 280, h: 40 },
+    back: { x: 140, y: 620, w: 200, h: 46 },
     sliderBar: { x: 215, w: 110 }, // ช่วงแถบเลื่อนใน music/sfx
     giveUp: { x: 140, y: 540, w: 200, h: 46 },
   },
@@ -250,6 +260,8 @@ export const CONFIG = {
   },
 
   storageKey: 'airforce-shooter-highscore',
+  scoresKey: 'airforce-shooter-scores',
+  planeKey: 'airforce-shooter-plane',
   modeKey: 'airforce-shooter-mode',
   mutedKey: 'airforce-shooter-muted',
   musicVolumeKey: 'airforce-shooter-music-volume',

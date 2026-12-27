@@ -221,9 +221,9 @@ export class Ending {
       const mk = ease(clamp01((t - 0.2 - i * 0.15) / T.formUp));
       const x = m.fromX + (lx + m.dx - m.fromX) * mk;
       const y = ly + m.dy + (1 - mk) * 120;
-      drawPlayer(ctx, x, y, (1 - mk) * Math.sign(m.dx) * -0.6, t, false, false);
+      drawPlayer(ctx, x, y, (1 - mk) * Math.sign(m.dx) * -0.6, t, false, false, this.summary.plane);
     }
-    drawPlayer(ctx, lx, ly, bank, t, false, false);
+    drawPlayer(ctx, lx, ly, bank, t, false, false, this.summary.plane);
   }
 
   // ฉาก 2: ฝูงบินเล็กๆ บินผ่านหน้าดวงอาทิตย์
@@ -236,7 +236,7 @@ export class Ending {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(0.6, 0.6);
-      drawPlayer(ctx, 0, 0, 0, this.t, false, false);
+      drawPlayer(ctx, 0, 0, 0, this.t, false, false, this.summary.plane);
       ctx.restore();
     }
   }

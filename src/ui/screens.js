@@ -45,6 +45,31 @@ function slider(ctx, r, label, value) {
   text(ctx, `${Math.round(value * 100)}%`, r.x + r.w - 10, y, 11, '#cfe6ff', 'right');
 }
 
+// ปุ่มลูกศรเปลี่ยนเครื่องบิน (dir -1 = ซ้าย, 1 = ขวา)
+function arrow(ctx, r, dir) {
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(6,16,34,0.6)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(140,200,255,0.55)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + dir * 9, cy);
+  ctx.lineTo(cx - dir * 6, cy - 10);
+  ctx.lineTo(cx - dir * 6, cy + 10);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+}
+
+// อันดับในตารางคะแนนของรอบนี้
+function rankLine(ctx, rank, y) {
+  if (rank > 0) text(ctx, `ติดอันดับ ${rank} ในตารางคะแนน`, W / 2, y, 14, '#7dffa0', 'center');
+}
+
 // หัวข้อใหญ่สีโลหะ
 export function bigTitle(ctx, str, y, size, c0 = '#ffffff', c1 = '#8fb8de') {
   ctx.font = `900 ${size}px ${FONT}`;
@@ -70,19 +95,23 @@ function continuePrompt(ctx, t, y, label) {
   if (blink(t)) text(ctx, label, W / 2, y, 15, '#ffe36b', 'center');
 }
 
-export function drawTitle(ctx, t, highScore, touch, modeIndex) {
+export function drawTitle(ctx, t, highScore, touch, modeIndex, plane) {
   dim(ctx, 0.35);
 
   // เครื่องบินลำใหญ่ลอยเด่นกลางจอ
   ctx.save();
-  ctx.translate(W / 2, 308 + Math.sin(t * 1.6) * 8);
-  ctx.scale(2.4, 2.4);
-  drawPlayer(ctx, 0, 0, Math.sin(t * 0.8) * 0.25, t, false, false);
+  ctx.translate(W / 2, 270 + Math.sin(t * 1.6) * 5);
+  ctx.scale(2.2, 2.2);
+  drawPlayer(ctx, 0, 0, Math.sin(t * 0.8) * 0.25, t, false, false, plane.id);
   ctx.restore();
+  arrow(ctx, CONFIG.menu.planePrev, -1);
+  arrow(ctx, CONFIG.menu.planeNext, 1);
+  text(ctx, plane.label, W / 2, 364, 17, '#ffffff', 'center');
+  text(ctx, `${plane.desc} · HP ${plane.maxHp} · ระเบิด ${plane.startBombs}`, W / 2, 387, 12, '#cfe6ff', 'center', '600');
 
-  bigTitle(ctx, 'AIRFORCE', 118, 58);
-  bigTitle(ctx, 'STRIKE', 172, 52, '#ffe9a8', '#ff9a3a');
-  text(ctx, 'ปฏิบัติการเหยี่ยวเหล็ก — เกมยิงเครื่องบินกองทัพอากาศ', W / 2, 212, 13, '#cfe6ff', 'center', '600');
+  bigTitle(ctx, 'AIRFORCE', 88, 56);
+  bigTitle(ctx, 'STRIKE', 138, 48, '#ffe9a8', '#ff9a3a');
+  text(ctx, 'ปฏิบัติการเหยี่ยวเหล็ก — เกมยิงเครื่องบินกองทัพอากาศ', W / 2, 175, 13, '#cfe6ff', 'center', '600');
 
   CONFIG.modes.forEach((m, i) => {
     const r = CONFIG.menu.modes[i];
@@ -96,28 +125,48 @@ export function drawTitle(ctx, t, highScore, touch, modeIndex) {
     ctx.lineWidth = on ? 2.5 : 1;
     ctx.stroke();
     ctx.restore();
-    text(ctx, m.label, r.x + r.w / 2, r.y + r.h / 2, 14, on ? m.color : '#8fa6bd', 'center');
+    text(ctx, `${m.label} x${m.score}`, r.x + r.w / 2, r.y + r.h / 2, 14, on ? m.color : '#8fa6bd', 'center');
   });
 
   continuePrompt(ctx, t, 462, touch ? 'แตะจอเพื่อเริ่มเกม' : 'กด ENTER / SPACE เพื่อเริ่มเกม');
 
   panel(ctx, 60, 480, W - 120, 170);
   const rows = [
-    ['← →', `เลือกระดับ (คะแนน x${CONFIG.modes[modeIndex].score})`],
+    ['← →  /  ↑ ↓', 'เลือกระดับ (ตัวคูณคะแนน) / เครื่องบิน'],
     ['WASD / ลูกศร', 'บิน 8 ทิศ'],
     ['SPACE (กดค้าง)', 'ยิง'],
     ['B', 'ระเบิดพิเศษ (ล้างกระสุนทั้งจอ)'],
     ['P / ESC', 'หยุดชั่วคราว'],
     ['M', 'เปิด/ปิดเสียง'],
     ['มือถือ', 'ลากนิ้วเพื่อบิน • ยิงอัตโนมัติ'],
+    ['จอยเกม', 'A ยิง • B ระเบิด • START เริ่ม/หยุด'],
   ];
   rows.forEach(([k, v], i) => {
-    const y = 499 + i * 22;
+    const y = 497 + i * 19.5;
     text(ctx, k, 160, y, 12, '#ffcf6b', 'right');
     text(ctx, v, 175, y, 12, '#e6f2ff', 'left', '600');
   });
 
-  text(ctx, `HI-SCORE  ${pad(highScore)}`, W / 2, 680, 15, '#ffcf6b', 'center');
+  button(ctx, CONFIG.menu.scores, `HI-SCORE  ${pad(highScore)}  ·  อันดับ${touch ? '' : ' (T)'}`, '#ffcf6b');
+}
+
+const labelOf = (list, id) => list.find((o) => o.id === id)?.label ?? '–';
+
+export function drawScores(ctx, board, touch) {
+  dim(ctx, 0.55);
+  bigTitle(ctx, 'TOP 10', 80, 50, '#fff6c0', '#ffcf6b');
+  panel(ctx, 20, 130, W - 40, 460);
+  const cols = [[52, 'right'], [150, 'right'], [172, 'left'], [250, 'left'], [310, 'left'], [W - 36, 'right']];
+  const row = (cells, y, size, color) => cells.forEach((c, i) => text(ctx, c, cols[i][0], y, size, color, cols[i][1], i === 1 ? 'bold' : '600'));
+  row(['#', 'คะแนน', 'ด่าน', 'ระดับ', 'เครื่องบิน', 'วันที่'], 155, 12, '#9fc6e8');
+  board.entries.forEach((e, i) => {
+    const date = e.date ? new Date(e.date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '–';
+    const stage = e.stage ? `${e.stage}${e.cleared ? ' จบเกม' : ''}` : '–';
+    const color = e === board.last ? '#7dffa0' : i === 0 ? '#ffcf6b' : '#ffffff';
+    row([`${i + 1}`, pad(e.score), stage, labelOf(CONFIG.modes, e.mode), labelOf(CONFIG.planes, e.plane), date], 192 + i * 40, 13, color);
+  });
+  if (board.entries.length === 0) text(ctx, 'ยังไม่มีคะแนน — ออกบินครั้งแรกกันเลย', W / 2, 350, 15, '#cfe6ff', 'center');
+  button(ctx, CONFIG.menu.back, touch ? 'กลับ' : 'กลับ  (ESC)');
 }
 
 export function drawStageIntro(ctx, number, name, progress) {
@@ -226,6 +275,7 @@ export function drawGameOver(ctx, t, info, touch) {
     ['HI-SCORE', pad(info.highScore), '#ffcf6b'],
   ], 310);
   if (info.newHighScore && blink(t, 4)) text(ctx, 'NEW HIGH SCORE!', W / 2, 460, 22, '#ffe36b', 'center');
+  rankLine(ctx, info.rank, 487);
   if (info.ready) continuePrompt(ctx, t, 520, touch ? 'แตะจอเพื่อกลับหน้าแรก' : 'กด ENTER เพื่อกลับหน้าแรก');
 }
 
@@ -241,6 +291,7 @@ export function drawVictory(ctx, t, info, touch) {
     ['HI-SCORE', pad(info.highScore), '#ffcf6b'],
   ], 340);
   if (info.continues > 0) text(ctx, `CONTINUE ที่ใช้ ${info.continues} ครั้ง`, W / 2, 445, 12, '#ff9a9a', 'center', '600');
-  if (info.newHighScore && blink(t, 4)) text(ctx, 'NEW HIGH SCORE!', W / 2, 490, 22, '#ffe36b', 'center');
+  if (info.newHighScore && blink(t, 4)) text(ctx, 'NEW HIGH SCORE!', W / 2, 485, 22, '#ffe36b', 'center');
+  rankLine(ctx, info.rank, 512);
   if (info.ready) continuePrompt(ctx, t, 545, touch ? 'แตะจอเพื่อกลับหน้าแรก' : 'กด ENTER เพื่อกลับหน้าแรก');
 }

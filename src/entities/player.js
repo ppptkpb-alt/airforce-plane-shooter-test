@@ -3,15 +3,17 @@ import { CONFIG } from '../config.js';
 const PC = CONFIG.player;
 const WC = CONFIG.weapons;
 const move = { x: 0, y: 0 };
+const dir = { x: 0, y: 0 };
 
 export class Player {
   constructor() {
+    this.plane = CONFIG.planes[0];
     this.newGame();
   }
 
   newGame() {
     this.lives = PC.lives;
-    this.bombs = PC.startBombs;
+    this.bombs = this.plane.startBombs;
     this.weaponLevel = 1;
     this.shield = false;
     this.respawn(PC.respawnInvulnTime);
@@ -20,7 +22,7 @@ export class Player {
   respawn(invuln) {
     this.x = PC.startX;
     this.y = PC.startY;
-    this.hp = PC.maxHp;
+    this.hp = this.maxHp;
     this.bank = 0;
     this.invuln = invuln;
     this.fireCooldown = 0;
@@ -28,6 +30,10 @@ export class Player {
     this.muzzleTimer = 0;
     this.flashTimer = 0;
     this.alive = true;
+  }
+
+  get maxHp() {
+    return this.plane.maxHp;
   }
 
   get r() {
@@ -52,26 +58,23 @@ export class Player {
     }
 
     // ----- เคลื่อนที่ 8 ทิศ (ปรับความเร็วแนวทแยงให้เท่ากัน)
-    let mx = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
-    let my = (input.down('down') ? 1 : 0) - (input.down('up') ? 1 : 0);
-    if (mx !== 0 && my !== 0) {
-      mx *= Math.SQRT1_2;
-      my *= Math.SQRT1_2;
-    }
-    this.x += mx * PC.speed * dt;
-    this.y += my * PC.speed * dt;
+    const { x: mx, y: my } = input.moveVector(dir);
+    const speed = PC.speed * this.plane.speed;
+    this.x += mx * speed * dt;
+    this.y += my * speed * dt;
 
     // ----- touch: ลากนิ้วแบบ relative
     input.consumeTouchDelta(move);
-    this.x += move.x * PC.touchSensitivity;
-    this.y += move.y * PC.touchSensitivity;
+    const sensitivity = PC.touchSensitivity * this.plane.speed;
+    this.x += move.x * sensitivity;
+    this.y += move.y * sensitivity;
 
     this.x = Math.max(PC.margin, Math.min(CONFIG.width - PC.margin, this.x));
     this.y = Math.max(PC.margin + 30, Math.min(CONFIG.height - PC.margin, this.y));
 
     // เอียงปีกตามทิศเลี้ยว
     const touchBank = dt > 0 ? Math.max(-1, Math.min(1, move.x / (PC.speed * dt))) : 0;
-    const targetBank = mx !== 0 ? Math.sign(mx) : touchBank;
+    const targetBank = mx !== 0 ? mx / Math.max(Math.abs(mx), Math.abs(my), 0.5) : touchBank;
     this.bank += (targetBank - this.bank) * Math.min(1, PC.bankSpeed * dt);
 
     // ----- ยิง: กดค้าง Space หรือยิงอัตโนมัติในโหมด touch
@@ -80,7 +83,7 @@ export class Player {
     const firing = canFire && (input.down('fire') || input.touchMode);
     if (firing && this.fireCooldown <= 0) {
       this.fire(world);
-      this.fireCooldown = WC.fireInterval;
+      this.fireCooldown = WC.fireInterval / this.plane.fireRate;
     }
     if (firing && this.weaponLevel >= 5 && this.missileCooldown <= 0) {
       world.spawnMissile(this.x - 16, this.y, -Math.PI / 2 - 0.6);
@@ -97,7 +100,7 @@ export class Player {
   fire(world) {
     const y = this.y - 26;
     const shoot = (dx, angle) => {
-      world.spawnPlayerBullet(this.x + dx, y, Math.sin(angle) * WC.bulletSpeed, -Math.cos(angle) * WC.bulletSpeed, WC.bulletDamage);
+      world.spawnPlayerBullet(this.x + dx, y, Math.sin(angle) * WC.bulletSpeed, -Math.cos(angle) * WC.bulletSpeed, WC.bulletDamage * this.plane.damage);
     };
     const off = WC.doubleOffset;
     switch (this.weaponLevel) {

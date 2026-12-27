@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { Gamepads } from './gamepad.js';
 
 // แผนที่ action → ปุ่มคีย์บอร์ด (event.code)
 const BINDINGS = {
@@ -13,6 +14,8 @@ const BINDINGS = {
   skip: ['Enter'], // หน้าสรุป/คัตซีน — ไม่รวม Space เพราะผู้เล่นมักกดยิงค้างอยู่
   mute: ['KeyM'],
   quit: ['KeyQ'],
+  scores: ['KeyT'],
+  back: ['Escape'],
   // God Mode (ทดสอบด่าน) — ปุ่มอื่นนอกจาก god ทำงานเฉพาะตอนเปิดโหมดแล้ว
   god: ['F2', 'Backquote'], // ` มักถูก Windows ใช้เป็นปุ่มสลับภาษาไทย/อังกฤษ → F2 เป็นปุ่มหลัก
   godInvincible: ['KeyI'],
@@ -44,7 +47,7 @@ function inRect(p, r) {
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 
-// รวม input จากคีย์บอร์ดและ touch
+// รวม input จากคีย์บอร์ด, touch และจอยเกม
 // - held: กดค้างอยู่ / pressed: เพิ่งกดใน step นี้ (ล้างด้วย endStep())
 // - touch: ลากนิ้วแบบ relative → สะสมเป็น delta ให้ผู้เล่นใช้
 export class Input {
@@ -60,6 +63,7 @@ export class Input {
     this.heldPointerId = null; // นิ้ว/เมาส์ที่กดค้างอยู่ (ใช้ลากแถบปรับเสียง)
     this.pointerPos = { x: 0, y: 0 };
     this.gameButtons = false; // ปุ่ม BOMB/pause บนจอทำงานเฉพาะตอนเล่น (Game เป็นคนตั้ง)
+    this.pads = new Gamepads();
     this.gestureListeners = [];
     this.blurListeners = [];
 
@@ -68,6 +72,11 @@ export class Input {
     window.addEventListener('blur', () => this.onBlur());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.onBlur();
+    });
+
+    // จอยหลุดระหว่างเล่น → หยุดเกม
+    window.addEventListener('gamepaddisconnected', () => {
+      if (this.gameButtons) this.pressedActions.add('pause');
     });
 
     const canvas = screen.canvas;
@@ -153,7 +162,36 @@ export class Input {
     if (e.pointerId === this.dragPointerId) this.dragPointerId = null;
   }
 
+  // อ่านจอยเกม — เรียกต้นทุก step (ไม่อ่านตอนหน้าต่างไม่ได้โฟกัส)
+  poll() {
+    const focused = document.hasFocus?.() ?? true;
+    const pads = (focused && globalThis.navigator?.getGamepads?.()) || [];
+    const used = this.pads.poll(pads, this.gameButtons, (a) => {
+      this.pressedActions.add(a);
+      this.emitGesture();
+    });
+    if (used) this.touchMode = false;
+  }
+
+  // ทิศการบิน: ก้านจอย (analog) หรือปุ่มทิศ ความยาวไม่เกิน 1
+  moveVector(out) {
+    const axis = this.pads.axis;
+    if (axis.x !== 0 || axis.y !== 0) {
+      out.x = axis.x;
+      out.y = axis.y;
+      return out;
+    }
+    out.x = (this.down('right') ? 1 : 0) - (this.down('left') ? 1 : 0);
+    out.y = (this.down('down') ? 1 : 0) - (this.down('up') ? 1 : 0);
+    if (out.x !== 0 && out.y !== 0) {
+      out.x *= Math.SQRT1_2;
+      out.y *= Math.SQRT1_2;
+    }
+    return out;
+  }
+
   down(action) {
+    if (this.pads.held.has(action)) return true;
     const codes = BINDINGS[action];
     if (!codes) return false;
     for (const c of codes) if (this.heldCodes.has(c)) return true;

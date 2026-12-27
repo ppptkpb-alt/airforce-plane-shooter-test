@@ -9,19 +9,35 @@ export function loadHighScore() {
   }
 }
 
-// ระดับความยากที่เลือกไว้ (index ใน CONFIG.modes)
-export function loadMode() {
+// ตัวเลือกที่จำไว้ (ระดับความยาก/เครื่องบิน): เก็บ id, คืน index ใน options
+export function loadChoice(key, options, fallback) {
   try {
-    const i = CONFIG.modes.findIndex((m) => m.id === localStorage.getItem(CONFIG.modeKey));
-    return i >= 0 ? i : CONFIG.defaultMode;
+    const i = options.findIndex((o) => o.id === localStorage.getItem(key));
+    return i >= 0 ? i : fallback;
   } catch {
-    return CONFIG.defaultMode;
+    return fallback;
   }
 }
 
-export function saveMode(index) {
+export function saveChoice(key, option) {
   try {
-    localStorage.setItem(CONFIG.modeKey, CONFIG.modes[index].id);
+    localStorage.setItem(key, option.id);
+  } catch {
+    // storage ใช้ไม่ได้ — ข้ามไป
+  }
+}
+
+export function loadJson(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // storage ใช้ไม่ได้ — ข้ามไป
   }

@@ -11,9 +11,16 @@ const FLASH = {
   canopy: '#ffffff', accent: '#ffffff', glass: '#ffffff', light: '#ffffff', stripe: '#ffffff',
 };
 
-const PLAYER = {
-  body: '#d3dde8', dark: '#56697d', wing: '#8ea5bb', wingDark: '#4a5f74',
-  canopy: '#5fe3ff', accent: '#e0383e', light: '#f4f8fc', stripe: '#2b4a8a',
+const PLAYERS = {
+  falcon: { dark: '#56697d', wing: '#8ea5bb', wingDark: '#4a5f74', canopy: '#5fe3ff', light: '#f4f8fc', stripe: '#2b4a8a' },
+  swift: { dark: '#2f5f6b', wing: '#5fa9b8', wingDark: '#2c6472', canopy: '#ffe27a', light: '#e4fbff', stripe: '#ff8a3a' },
+  titan: { dark: '#4b4a34', wing: '#8c8a5c', wingDark: '#55533a', canopy: '#8fe0ff', light: '#d9d6ac', stripe: '#c0392b' },
+};
+// รูปปีก: tip = ปลายปีก, back = ลู่หลัง, body = ความกว้างลำตัว
+const PLAYER_SHAPES = {
+  falcon: { tip: 25, back: 0, body: 1 },
+  swift: { tip: 21, back: 5, body: 0.85 },
+  titan: { tip: 30, back: -5, body: 1.25 },
 };
 
 const ENEMY_PAL = {
@@ -133,7 +140,7 @@ function roundel(ctx, x, y, r, flash) {
 
 // ---------------------------------------------------------------- Player
 
-export function drawPlayer(ctx, x, y, bank, time, flash, shielded) {
+export function drawPlayer(ctx, x, y, bank, time, flash, shielded, plane = 'falcon') {
   ctx.save();
   ctx.translate(x, y);
 
@@ -141,16 +148,17 @@ export function drawPlayer(ctx, x, y, bank, time, flash, shielded) {
   drawFlame(ctx, 3.6, 23, 3, 13, time, 'blue');
 
   ctx.scale(1 - Math.abs(bank) * 0.22, 1);
-  const P = pal(PLAYER, flash);
+  const P = pal(PLAYERS[plane], flash);
+  const { tip, back, body } = PLAYER_SHAPES[plane];
 
   // ปีกหลัก (delta)
   mirrored(ctx, (c) => {
     c.moveTo(3, -9);
-    c.lineTo(25, 9);
-    c.lineTo(25, 15);
+    c.lineTo(tip, 9 + back);
+    c.lineTo(tip, 15 + back);
     c.lineTo(5, 13);
     c.closePath();
-  }, hGrad(ctx, 0, 25, P.wing, P.wing, P.wingDark), P.dark);
+  }, hGrad(ctx, 0, tip, P.wing, P.wing, P.wingDark), P.dark);
   // strake ข้างช่องรับอากาศ
   mirrored(ctx, (c) => {
     c.moveTo(4, -18);
@@ -168,6 +176,8 @@ export function drawPlayer(ctx, x, y, bank, time, flash, shielded) {
   }, P.wingDark, P.dark);
 
   // ลำตัว
+  ctx.save();
+  ctx.scale(body, 1);
   ctx.beginPath();
   ctx.moveTo(0, -27);
   ctx.bezierCurveTo(4, -23, 6, -15, 6, -4);
@@ -212,17 +222,20 @@ export function drawPlayer(ctx, x, y, bank, time, flash, shielded) {
   cg.addColorStop(0.4, P.canopy);
   cg.addColorStop(1, flash ? '#fff' : '#1a5d80');
   ellipse(ctx, 0, -11, 3.2, 7.5, cg);
+  ctx.restore();
 
   // แถบสีที่ปีก + roundel
   mirrored(ctx, (c) => {
-    c.moveTo(19, 8);
-    c.lineTo(25, 13);
-    c.lineTo(25, 15);
-    c.lineTo(19, 10.5);
+    c.moveTo(tip - 6, 8 + back);
+    c.lineTo(tip, 13 + back);
+    c.lineTo(tip, 15 + back);
+    c.lineTo(tip - 6, 10.5 + back);
     c.closePath();
   }, P.stripe);
-  roundel(ctx, 14, 8, 3.6, flash);
-  roundel(ctx, -14, 8, 3.6, flash);
+  const rx = tip * 0.56;
+  const ry = 8 + back * 0.5;
+  roundel(ctx, rx, ry, 3.6, flash);
+  roundel(ctx, -rx, ry, 3.6, flash);
 
   ctx.restore();
 

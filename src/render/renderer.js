@@ -48,7 +48,7 @@ export class Renderer {
 
     const p = world.player;
     if (p.visible) {
-      drawPlayer(ctx, p.x, p.y, p.bank, t, p.flashTimer > 0, p.shield);
+      drawPlayer(ctx, p.x, p.y, p.bank, t, p.flashTimer > 0, p.shield, p.plane.id);
       if (p.muzzleTimer > 0) drawMuzzleFlash(ctx, p.x, p.y - 28, 10 + Math.random() * 3);
     }
 

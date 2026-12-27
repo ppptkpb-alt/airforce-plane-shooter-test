@@ -164,7 +164,7 @@ export class World {
         color = '#e07bff';
         break;
       case 'H':
-        p.hp = Math.min(CONFIG.player.maxHp, p.hp + PC.healAmount);
+        p.hp = Math.min(p.maxHp, p.hp + PC.healAmount);
         label = `HP +${PC.healAmount}`;
         color = '#7cff8a';
         break;

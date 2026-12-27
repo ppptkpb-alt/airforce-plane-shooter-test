@@ -8,7 +8,8 @@ import { Hud } from '../ui/hud.js';
 import * as Screens from '../ui/screens.js';
 import { Audio } from '../core/audio.js';
 import { Ending } from '../ui/ending.js';
-import { loadMode, saveMode } from '../core/storage.js';
+import { loadChoice, saveChoice } from '../core/storage.js';
+import { Scoreboard } from './scoreboard.js';
 import { Interpolator } from '../core/interpolate.js';
 
 const SC = CONFIG.stage;
@@ -25,6 +26,7 @@ const BOSS_PHASES = ['warning', 'boss', 'bossDead'];
 
 // state machine หลัก:
 //   title → playing ⇄ paused → stageClear → playing (ด่านถัดไป) … → ending (คัตซีน) → victory → title
+//   title ⇄ scores (ตารางคะแนน)
 //                           ↘ continue (นับถอยหลัง) → playing (ด่านเดิม/เริ่มที่บอส) | gameOver → title
 // หน้าสรุป/คัตซีนข้ามได้ด้วย Enter หรือแตะจอเท่านั้น (Space = ยิง จึงไม่นับ)
 // ภายใน playing มี stagePhase: intro → waves → warning → boss → bossDead
@@ -51,7 +53,9 @@ export class Game {
     this.deathPhase = null;
     this.bossCheckpoint = false; // จบ intro แล้วข้ามไปบอสเลย (continue ตอนตายที่บอส)
     this.lastTick = 0;
-    this.modeIndex = loadMode();
+    this.modeIndex = loadChoice(CONFIG.modeKey, CONFIG.modes, CONFIG.defaultMode);
+    this.planeIndex = loadChoice(CONFIG.planeKey, CONFIG.planes, 0);
+    this.scoreboard = new Scoreboard(this.world.score.highScore);
     this.interpolator = new Interpolator();
     this.slider = null; // แถบปรับเสียงที่กำลังลาก: 'music' | 'sfx'
 
@@ -71,20 +75,49 @@ export class Game {
     return CONFIG.modes[this.modeIndex];
   }
 
-  // เลือกระดับความยากในหน้าแรก (← → หรือแตะปุ่ม) — คืน true ถ้าการแตะครั้งนี้เป็นการเลือกระดับ
-  updateModeSelect() {
+  get plane() {
+    return CONFIG.planes[this.planeIndex];
+  }
+
+  // หน้าแรก: ระดับความยาก (← →) เครื่องบิน (↑ ↓) หรือแตะปุ่ม — คืน true ถ้าการแตะครั้งนี้โดนปุ่ม
+  updateTitleSelect() {
     const { input } = this;
-    const tapped = MENU.modes.findIndex((r) => input.tapped(r));
-    let next = tapped >= 0 ? tapped : this.modeIndex;
-    if (input.pressed('left')) next--;
-    if (input.pressed('right')) next++;
-    next = Math.max(0, Math.min(CONFIG.modes.length - 1, next));
-    if (next !== this.modeIndex) {
-      this.modeIndex = next;
-      saveMode(next);
+    const modeTap = MENU.modes.findIndex((r) => input.tapped(r));
+    let mode = modeTap >= 0 ? modeTap : this.modeIndex;
+    if (input.pressed('left')) mode--;
+    if (input.pressed('right')) mode++;
+    mode = Math.max(0, Math.min(CONFIG.modes.length - 1, mode));
+    if (mode !== this.modeIndex) {
+      this.modeIndex = mode;
+      saveChoice(CONFIG.modeKey, this.mode);
       this.audio.play('tick');
     }
-    return tapped >= 0;
+
+    const prev = input.tapped(MENU.planePrev);
+    const next = input.tapped(MENU.planeNext);
+    const turn = (next || input.pressed('down') ? 1 : 0) - (prev || input.pressed('up') ? 1 : 0);
+    if (turn) {
+      const n = CONFIG.planes.length;
+      this.planeIndex = (this.planeIndex + turn + n) % n;
+      saveChoice(CONFIG.planeKey, this.plane);
+      this.audio.play('tick');
+    }
+    return modeTap >= 0 || prev || next;
+  }
+
+  // บันทึกคะแนนรอบนี้ลงตาราง คืนอันดับ (0 = ไม่ติด / God Mode)
+  recordScore(cleared = false) {
+    const s = this.world.score;
+    s.commit();
+    if (s.cheated) return 0;
+    return this.scoreboard.add({
+      score: s.score,
+      stage: this.stageIndex + 1,
+      mode: this.world.mode.id,
+      plane: this.world.player.plane.id,
+      cleared,
+      date: Date.now(),
+    });
   }
 
   setState(state) {
@@ -108,6 +141,7 @@ export class Game {
 
   newGame(stageIndex = 0) {
     this.world.setDifficulty(STAGES[stageIndex].difficulty, this.mode);
+    this.world.player.plane = this.plane;
     this.world.newGame();
     this.world.score.cheated = this.god;
     this.continues = 0;
@@ -143,8 +177,11 @@ export class Game {
   stageCleared() {
     const w = this.world;
     const bonus = w.score.add(STAGE_CLEAR_BONUS * (this.stageIndex + 1));
+    const finished = this.stageIndex + 1 >= STAGES.length;
     w.score.commit();
     this.summary = {
+      rank: finished ? this.recordScore(true) : 0,
+      plane: w.player.plane.id,
       stage: this.stageIndex + 1,
       kills: w.kills,
       bestCombo: w.score.bestCombo,
@@ -155,7 +192,7 @@ export class Game {
       newHighScore: w.score.newHighScore,
       continues: this.continues,
     };
-    if (this.stageIndex + 1 >= STAGES.length) {
+    if (finished) {
       const p = w.player;
       this.ending = new Ending(this.summary, p.x, p.y, this.audio);
       this.setState('ending');
@@ -168,8 +205,8 @@ export class Game {
   // หมดชีวิต → ถามว่าจะ continue ไหม (คะแนนรอบนี้บันทึกไว้ก่อน)
   gameOver() {
     const w = this.world;
-    w.score.commit();
     this.summary = {
+      rank: this.recordScore(),
       stage: this.stageIndex + 1,
       score: w.score.score,
       highScore: w.score.highScore,
@@ -209,6 +246,7 @@ export class Game {
   get musicTrack() {
     switch (this.state) {
       case 'title':
+      case 'scores':
       case 'victory':
         return 'title';
       case 'ending':
@@ -244,6 +282,7 @@ export class Game {
   update(dt) {
     const input = this.input;
     this.interpolator.snapshot([...this.world.movers, ...this.background.movers]);
+    input.poll();
     this.stateTime += dt;
     this.background.update(dt);
     if (input.pressed('mute')) this.audio.toggleMute();
@@ -252,7 +291,18 @@ export class Game {
     switch (this.state) {
       case 'title':
         this.world.time += dt;
-        if (!this.updateModeSelect() && this.stateTime > TITLE_INPUT_LOCK && this.confirmPressed()) this.newGame();
+        if (input.pressed('scores') || input.tapped(MENU.scores)) {
+          this.audio.play('select');
+          this.setState('scores');
+        } else if (!this.updateTitleSelect() && this.stateTime > TITLE_INPUT_LOCK && this.confirmPressed()) this.newGame();
+        break;
+
+      case 'scores':
+        this.world.time += dt;
+        if (['back', 'quit', 'scores', 'confirm'].some((a) => input.pressed(a)) || input.tapped(MENU.back)) {
+          this.audio.play('select');
+          this.setState('title');
+        }
         break;
 
       case 'playing':
@@ -269,7 +319,7 @@ export class Game {
         this.updateVolume();
         if (input.tapped(MENU.mute)) this.audio.toggleMute();
         if (input.pressed('quit') || input.tapped(MENU.quit)) {
-          this.world.score.commit();
+          this.recordScore();
           this.setState('title');
         } else if (input.pressed('pause') || input.pressed('confirm') || input.tapped(MENU.resume)) {
           this.setState('playing');
@@ -444,8 +494,15 @@ export class Game {
     if (this.state === 'title') {
       this.background.drawBack(ctx);
       this.background.drawFront(ctx);
-      Screens.drawTitle(ctx, this.world.time, this.world.score.highScore, touch, this.modeIndex);
+      Screens.drawTitle(ctx, this.world.time, this.world.score.highScore, touch, this.modeIndex, this.plane);
       if (this.god) this.hud.drawGod(ctx, this.world, true);
+      return;
+    }
+
+    if (this.state === 'scores') {
+      this.background.drawBack(ctx);
+      this.background.drawFront(ctx);
+      Screens.drawScores(ctx, this.scoreboard, touch);
       return;
     }
 
