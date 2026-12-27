@@ -40,6 +40,10 @@ function inCircle(p, c) {
   return dx * dx + dy * dy <= c.r * c.r;
 }
 
+function inRect(p, r) {
+  return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+}
+
 // รวม input จากคีย์บอร์ดและ touch
 // - held: กดค้างอยู่ / pressed: เพิ่งกดใน step นี้ (ล้างด้วย endStep())
 // - touch: ลากนิ้วแบบ relative → สะสมเป็น delta ให้ผู้เล่นใช้
@@ -52,6 +56,8 @@ export class Input {
     this.dragPointerId = null;
     this.dragLast = { x: 0, y: 0 };
     this.touchDelta = { x: 0, y: 0 };
+    this.tapPos = { x: 0, y: 0 }; // ตำแหน่งแตะ/คลิกล่าสุด (พิกัดตรรกะ)
+    this.gameButtons = false; // ปุ่ม BOMB/pause บนจอทำงานเฉพาะตอนเล่น (Game เป็นคนตั้ง)
     this.gestureListeners = [];
     this.blurListeners = [];
 
@@ -87,6 +93,7 @@ export class Input {
     const actions = CODE_TO_ACTIONS.get(e.code);
     if (actions) {
       e.preventDefault();
+      this.touchMode = false; // กลับมาใช้คีย์บอร์ด → เลิกยิงอัตโนมัติ
       if (!e.repeat) for (const a of actions) this.pressedActions.add(a);
     }
     this.heldCodes.add(e.code);
@@ -104,15 +111,16 @@ export class Input {
     this.emitGesture();
     const p = this.screen.toLogical(e.clientX, e.clientY);
     this.pressedActions.add('tap');
+    this.tapPos = p;
 
     if (e.pointerType === 'mouse') return; // เมาส์ใช้แค่คลิกเมนู
     this.touchMode = true;
 
-    if (inCircle(p, CONFIG.touch.bombButton)) {
+    if (this.gameButtons && inCircle(p, CONFIG.touch.bombButton)) {
       this.pressedActions.add('bomb');
       return;
     }
-    if (inCircle(p, CONFIG.touch.pauseButton)) {
+    if (this.gameButtons && inCircle(p, CONFIG.touch.pauseButton)) {
       this.pressedActions.add('pause');
       return;
     }
@@ -149,6 +157,11 @@ export class Input {
     return this.pressedActions.has(action);
   }
 
+  // เพิ่งแตะ/คลิกในกรอบปุ่มเมนู
+  tapped(rect) {
+    return this.pressed('tap') && inRect(this.tapPos, rect);
+  }
+
   get touching() {
     return this.dragPointerId !== null;
   }
@@ -160,6 +173,12 @@ export class Input {
     this.touchDelta.x = 0;
     this.touchDelta.y = 0;
     return out;
+  }
+
+  // ทิ้งระยะลากที่ค้างอยู่ กันเครื่องกระโดดเมื่อกลับเข้าเล่น
+  clearTouchDelta() {
+    this.touchDelta.x = 0;
+    this.touchDelta.y = 0;
   }
 
   endStep() {

@@ -25,6 +25,11 @@ function panel(ctx, x, y, w, h) {
   ctx.restore();
 }
 
+function button(ctx, r, label, color = '#ffffff') {
+  panel(ctx, r.x, r.y, r.w, r.h);
+  text(ctx, label, r.x + r.w / 2, r.y + r.h / 2, 15, color, 'center');
+}
+
 // หัวข้อใหญ่สีโลหะ
 export function bigTitle(ctx, str, y, size, c0 = '#ffffff', c1 = '#8fb8de') {
   ctx.font = `900 ${size}px ${FONT}`;
@@ -133,11 +138,13 @@ export function drawBossWarning(ctx, t, bossName) {
   ctx.restore();
 }
 
-export function drawPause(ctx, t, touch) {
+export function drawPause(ctx, muted, touch) {
   dim(ctx, 0.6);
   bigTitle(ctx, 'PAUSED', H / 2 - 60, 52);
-  continuePrompt(ctx, t, H / 2 + 5, touch ? 'แตะจอเพื่อเล่นต่อ' : 'กด P / ESC เพื่อเล่นต่อ');
-  text(ctx, 'Q — กลับหน้าแรก     M — เปิด/ปิดเสียง', W / 2, H / 2 + 45, 13, '#cfe6ff', 'center', '600');
+  const key = (k) => (touch ? '' : `  (${k})`);
+  button(ctx, CONFIG.menu.resume, `เล่นต่อ${key('P / ESC')}`, '#ffe36b');
+  button(ctx, CONFIG.menu.mute, `เสียง: ${muted ? 'ปิด' : 'เปิด'}${key('M')}`);
+  button(ctx, CONFIG.menu.quit, `กลับหน้าแรก${key('Q')}`);
 }
 
 function statRows(ctx, rows, y0) {
@@ -172,7 +179,7 @@ export function drawContinue(ctx, t, secondsLeft, info, touch) {
   text(ctx, 'ชีวิตเต็ม · คะแนนเริ่มใหม่ที่ 0', W / 2, 428, 13, '#9fc6e8', 'center', '600');
   if (info.ready) {
     continuePrompt(ctx, t, 480, touch ? 'แตะจอเพื่อเล่นต่อ' : 'กด ENTER เพื่อเล่นต่อ');
-    if (!touch) text(ctx, 'ESC — ยอมแพ้', W / 2, 512, 13, '#cfe6ff', 'center', '600');
+    button(ctx, CONFIG.menu.giveUp, touch ? 'ยอมแพ้' : 'ยอมแพ้  (ESC)', '#ff9a9a');
   }
 }
 

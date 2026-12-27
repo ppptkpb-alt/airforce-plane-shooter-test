@@ -10,6 +10,7 @@ import { Audio } from '../core/audio.js';
 import { Ending } from '../ui/ending.js';
 
 const SC = CONFIG.stage;
+const MENU = CONFIG.menu;
 const SCREEN_INPUT_LOCK = 0.8; // กันกดข้ามหน้าจอสรุปโดยไม่ตั้งใจ (เช่น ยังกด Space ค้าง)
 const VICTORY_INPUT_LOCK = 2;
 const ENDING_SKIP_LOCK = 2;
@@ -62,6 +63,8 @@ export class Game {
   setState(state) {
     this.state = state;
     this.stateTime = 0;
+    this.input.gameButtons = state === 'playing';
+    if (state === 'playing') this.input.clearTouchDelta();
   }
 
   confirmPressed() {
@@ -200,10 +203,12 @@ export class Game {
         break;
 
       case 'paused':
-        if (input.pressed('quit')) {
+        // แตะนอกปุ่มไม่มีผล กันเผลอกลับเข้าเล่นตอนจะกดปุ่มอื่น
+        if (input.tapped(MENU.mute)) this.audio.toggleMute();
+        if (input.pressed('quit') || input.tapped(MENU.quit)) {
           this.world.score.commit();
           this.setState('title');
-        } else if (input.pressed('pause') || this.confirmPressed()) {
+        } else if (input.pressed('pause') || input.pressed('confirm') || input.tapped(MENU.resume)) {
           this.setState('playing');
         }
         break;
@@ -221,8 +226,10 @@ export class Game {
           this.lastTick = left;
           this.audio.play('tick');
         }
-        if (this.stateTime > CONTINUE_INPUT_LOCK && this.skipPressed()) this.continueGame();
-        else if (input.pressed('pause') || input.pressed('quit') || this.stateTime >= CONTINUE_TIME) this.giveUp();
+        const ready = this.stateTime > CONTINUE_INPUT_LOCK;
+        const giveUpTapped = input.tapped(MENU.giveUp);
+        if (ready && this.skipPressed() && !giveUpTapped) this.continueGame();
+        else if ((ready && giveUpTapped) || input.pressed('pause') || input.pressed('quit') || this.stateTime >= CONTINUE_TIME) this.giveUp();
         break;
       }
 
@@ -395,7 +402,7 @@ export class Game {
     const ready = this.stateTime > (this.state === 'victory' ? VICTORY_INPUT_LOCK : SCREEN_INPUT_LOCK);
     switch (this.state) {
       case 'paused':
-        Screens.drawPause(ctx, t, touch);
+        Screens.drawPause(ctx, this.audio.muted, touch);
         break;
       case 'stageClear':
         Screens.drawStageClear(ctx, t, { ...this.summary, ready }, touch);

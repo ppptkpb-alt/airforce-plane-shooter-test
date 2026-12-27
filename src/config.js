@@ -184,9 +184,18 @@ export const CONFIG = {
     pauseButton: { x: 450, y: 92, r: 20 },
   },
 
+  // ปุ่มเมนูที่แตะ/คลิกได้ (พิกัดตรรกะ, x/y = มุมซ้ายบน)
+  menu: {
+    resume: { x: 140, y: 350, w: 200, h: 46 },
+    mute: { x: 140, y: 408, w: 200, h: 46 },
+    quit: { x: 140, y: 466, w: 200, h: 46 },
+    giveUp: { x: 140, y: 540, w: 200, h: 46 },
+  },
+
   audio: {
     masterVolume: 0.35,
   },
 
   storageKey: 'airforce-shooter-highscore',
+  mutedKey: 'airforce-shooter-muted',
 };

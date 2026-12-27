@@ -9,6 +9,22 @@ export function loadHighScore() {
   }
 }
 
+export function loadMuted() {
+  try {
+    return localStorage.getItem(CONFIG.mutedKey) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMuted(muted) {
+  try {
+    localStorage.setItem(CONFIG.mutedKey, muted ? '1' : '0');
+  } catch {
+    // storage ใช้ไม่ได้ — ข้ามไป
+  }
+}
+
 export function saveHighScore(score) {
   try {
     localStorage.setItem(CONFIG.storageKey, String(score));

@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { loadMuted, saveMuted } from './storage.js';
 
 // เสียงทั้งหมดสังเคราะห์ด้วย Web Audio API (ไม่มีไฟล์เสียง)
 // AudioContext ถูกสร้างหลัง user gesture ครั้งแรก (ข้อบังคับของเบราว์เซอร์)
@@ -18,7 +19,7 @@ export class Audio {
   constructor() {
     this.ctx = null;
     this.master = null;
-    this.muted = false;
+    this.muted = loadMuted();
     this.lastPlayed = {};
   }
 
@@ -48,6 +49,7 @@ export class Audio {
 
   toggleMute() {
     this.muted = !this.muted;
+    saveMuted(this.muted);
     if (this.master) this.master.gain.value = this.muted ? 0 : CONFIG.audio.masterVolume;
     return this.muted;
   }

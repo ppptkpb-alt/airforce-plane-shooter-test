@@ -46,7 +46,10 @@ export class Player {
   }
 
   update(dt, input, world, canFire = true) {
-    if (!this.alive) return;
+    if (!this.alive) {
+      input.clearTouchDelta(); // ลากนิ้วระหว่างรอเกิดใหม่ไม่นับ
+      return;
+    }
 
     // ----- เคลื่อนที่ 8 ทิศ (ปรับความเร็วแนวทแยงให้เท่ากัน)
     let mx = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
