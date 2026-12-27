@@ -45,11 +45,11 @@ export function handleCollisions(world) {
     }
   }
 
-  // ชนเครื่องบินศัตรู: ตัวเล็กระเบิดไปด้วย ส่วน bomber โดนดาเมจ
+  // ชนเครื่องบินศัตรู: ตัวเล็กระเบิดไปด้วย ส่วนตัวหนัก (bomber/gunship) โดนดาเมจ
   for (const e of enemies) {
     if (e.alive && overlap(e, player, e.r * 0.75, player.r + 6)) {
       const dmg = e.type === 'kamikaze' ? CONFIG.damage.kamikaze : CONFIG.damage.contact;
-      world.damageEnemy(e, e.type === 'bomber' ? 40 : e.hp, e.x, e.y);
+      world.damageEnemy(e, CONFIG.enemies[e.type].heavy ? 40 : e.hp, e.x, e.y);
       world.hurtPlayer(dmg);
       return;
     }
@@ -57,5 +57,7 @@ export function handleCollisions(world) {
 
   if (boss && boss.targetable && boss.hitTest(player.x, player.y, player.r + 4)) {
     world.hurtPlayer(CONFIG.damage.boss);
+  } else if (boss && boss.targetable && boss.beamHits(player.x, player.y, player.r)) {
+    world.hurtPlayer(CONFIG.boss.beam.damage);
   }
 }

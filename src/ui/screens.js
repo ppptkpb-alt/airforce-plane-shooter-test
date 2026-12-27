@@ -70,13 +70,13 @@ function continuePrompt(ctx, t, y, label) {
   if (blink(t)) text(ctx, label, W / 2, y, 15, '#ffe36b', 'center');
 }
 
-export function drawTitle(ctx, t, highScore, touch) {
+export function drawTitle(ctx, t, highScore, touch, modeIndex) {
   dim(ctx, 0.35);
 
   // เครื่องบินลำใหญ่ลอยเด่นกลางจอ
   ctx.save();
-  ctx.translate(W / 2, 330 + Math.sin(t * 1.6) * 8);
-  ctx.scale(2.6, 2.6);
+  ctx.translate(W / 2, 308 + Math.sin(t * 1.6) * 8);
+  ctx.scale(2.4, 2.4);
   drawPlayer(ctx, 0, 0, Math.sin(t * 0.8) * 0.25, t, false, false);
   ctx.restore();
 
@@ -84,10 +84,26 @@ export function drawTitle(ctx, t, highScore, touch) {
   bigTitle(ctx, 'STRIKE', 172, 52, '#ffe9a8', '#ff9a3a');
   text(ctx, 'ปฏิบัติการเหยี่ยวเหล็ก — เกมยิงเครื่องบินกองทัพอากาศ', W / 2, 212, 13, '#cfe6ff', 'center', '600');
 
-  continuePrompt(ctx, t, 448, touch ? 'แตะจอเพื่อเริ่มเกม' : 'กด ENTER / SPACE เพื่อเริ่มเกม');
+  CONFIG.modes.forEach((m, i) => {
+    const r = CONFIG.menu.modes[i];
+    const on = i === modeIndex;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(r.x + 4, r.y, r.w - 8, r.h, 10);
+    ctx.fillStyle = on ? 'rgba(30,60,100,0.95)' : 'rgba(6,16,34,0.6)';
+    ctx.fill();
+    ctx.strokeStyle = on ? m.color : 'rgba(140,200,255,0.3)';
+    ctx.lineWidth = on ? 2.5 : 1;
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, m.label, r.x + r.w / 2, r.y + r.h / 2, 14, on ? m.color : '#8fa6bd', 'center');
+  });
+
+  continuePrompt(ctx, t, 462, touch ? 'แตะจอเพื่อเริ่มเกม' : 'กด ENTER / SPACE เพื่อเริ่มเกม');
 
   panel(ctx, 60, 480, W - 120, 170);
   const rows = [
+    ['← →', `เลือกระดับ (คะแนน x${CONFIG.modes[modeIndex].score})`],
     ['WASD / ลูกศร', 'บิน 8 ทิศ'],
     ['SPACE (กดค้าง)', 'ยิง'],
     ['B', 'ระเบิดพิเศษ (ล้างกระสุนทั้งจอ)'],
@@ -96,7 +112,7 @@ export function drawTitle(ctx, t, highScore, touch) {
     ['มือถือ', 'ลากนิ้วเพื่อบิน • ยิงอัตโนมัติ'],
   ];
   rows.forEach(([k, v], i) => {
-    const y = 503 + i * 24;
+    const y = 499 + i * 22;
     text(ctx, k, 160, y, 12, '#ffcf6b', 'right');
     text(ctx, v, 175, y, 12, '#e6f2ff', 'left', '600');
   });

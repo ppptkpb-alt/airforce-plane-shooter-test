@@ -13,7 +13,7 @@ function turnToward(current, target, maxTurn) {
   return current + Math.max(-maxTurn, Math.min(maxTurn, diff));
 }
 
-// ศัตรู 4 แบบ: fighter / zigzag / bomber / kamikaze
+// ศัตรู 6 แบบ: fighter / zigzag / bomber / kamikaze / gunship / mine
 // opts (จาก wave config): vx, amplitude, phase, speedMul, noFire
 export class Enemy {
   constructor(type, x, y, opts = {}, difficulty = { hp: 1, fireRate: 1, bulletSpeed: 1 }) {
@@ -44,6 +44,9 @@ export class Enemy {
     this.dashing = false;
     this.dashTime = 0;
     this.smokeTimer = 0;
+    this.hoverTime = 0; // gunship: เวลาที่ลอยลำไปแล้ว
+    this.burstLeft = 0;
+    this.burstTimer = 0;
   }
 
   hit(damage) {
@@ -92,6 +95,15 @@ export class Enemy {
       case 'kamikaze':
         this.updateKamikaze(dt, player);
         break;
+
+      case 'gunship':
+        this.updateGunship(dt, world);
+        break;
+
+      case 'mine':
+        this.y += this.speed * dt;
+        this.x += this.vx * dt;
+        break;
     }
 
     if (this.y > -this.r) this.entered = true;
@@ -100,6 +112,32 @@ export class Enemy {
     // หลุดจอแล้ว → ลบทิ้ง (ไม่ได้คะแนน)
     if (this.entered && (this.y > H + 80 || this.y < -120 || this.x < -100 || this.x > W + 100)) {
       this.alive = false;
+    }
+  }
+
+  // บินเข้า → ลอยลำส่ายซ้ายขวาพร้อมยิงเป็นชุด → ครบเวลาแล้วถอยขึ้น
+  updateGunship(dt, world) {
+    const C = this.cfg;
+    const player = world.player;
+    if (player.alive) this.turretAngle = angleTo(this, player);
+    if (this.hoverTime >= C.hoverTime) {
+      this.y -= this.speed * 1.4 * dt;
+      return;
+    }
+    if (this.y < C.hoverY) {
+      this.y += this.speed * dt;
+      return;
+    }
+    this.hoverTime += dt;
+    this.x = this.baseX + Math.sin(this.hoverTime * C.frequency + this.phase) * this.amplitude;
+    if (this.burstLeft > 0 && player.alive) {
+      this.burstTimer -= dt;
+      if (this.burstTimer <= 0) {
+        this.burstTimer = C.burstGap;
+        this.burstLeft--;
+        world.spawnEnemyBullet(this.x, this.y + 14, this.turretAngle, C.bulletSpeed * this.difficulty.bulletSpeed, 'orange');
+        world.audio?.play('enemyShoot');
+      }
     }
   }
 
@@ -149,6 +187,10 @@ export class Enemy {
       case 'zigzag':
         world.spawnEnemyBullet(this.x, this.y + 12, angleTo(this, player), speed, 'violet');
         world.audio?.play('enemyShoot');
+        break;
+      case 'gunship':
+        this.burstLeft = C.burstCount; // ยิงจริงใน updateGunship
+        this.burstTimer = 0;
         break;
       case 'bomber': {
         // กระสุนกระจายรูปพัด เล็งไปทางผู้เล่น

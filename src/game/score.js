@@ -5,6 +5,7 @@ import { loadHighScore, saveHighScore } from '../core/storage.js';
 export class Score {
   constructor() {
     this.highScore = loadHighScore();
+    this.scale = 1; // ตัวคูณคะแนนตามระดับความยาก (คงอยู่ข้าม reset)
     this.reset();
   }
 
@@ -27,17 +28,18 @@ export class Score {
     this.combo++;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
     this.comboTimer = CONFIG.combo.window;
-    const points = base * this.multiplier;
-    this.add(points);
-    return points;
+    return this.add(base * this.multiplier);
   }
 
-  add(points) {
+  // คืนคะแนนที่ได้จริง (หลังคูณระดับความยาก)
+  add(base) {
+    const points = Math.round(base * this.scale);
     this.score += points;
     if (!this.cheated && this.score > this.highScore) {
       this.highScore = this.score;
       this.newHighScore = true;
     }
+    return points;
   }
 
   breakCombo() {

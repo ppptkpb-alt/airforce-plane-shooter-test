@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import {
-  drawPlayer, drawPlayerBullet, drawMissile, drawEnemyBullet, drawMuzzleFlash, drawEnemy, drawBoss, drawPowerup,
+  drawPlayer, drawPlayerBullet, drawMissile, drawEnemyBullet, drawMuzzleFlash, drawEnemy, drawBoss, drawBossHazards, drawPowerup,
 } from './sprites.js';
 
 const W = CONFIG.width;
@@ -34,7 +34,10 @@ export class Renderer {
     background.drawBack(ctx);
     fx?.drawBelow(ctx);
 
-    if (world.boss) drawBoss(ctx, world.boss, t);
+    if (world.boss) {
+      drawBossHazards(ctx, world.boss, t, H);
+      drawBoss(ctx, world.boss, t);
+    }
     for (const e of world.enemies) drawEnemy(ctx, e, t);
     for (const p of world.powerups) drawPowerup(ctx, p, t);
 

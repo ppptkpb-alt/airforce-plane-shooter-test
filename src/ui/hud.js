@@ -69,7 +69,8 @@ export class Hud {
     text(ctx, pad(s.score), 12, 27, 18, '#ffffff');
     text(ctx, 'HI-SCORE', W / 2, 12, 10, '#ffcf6b', 'center');
     text(ctx, pad(s.highScore), W / 2, 27, 18, s.newHighScore ? '#ffcf6b' : '#ffe9b8', 'center');
-    if (stageNumber) text(ctx, `STAGE ${stageNumber}`, W - 12, 12, 10, '#9fc6e8', 'right');
+    const mode = world.mode.id === 'normal' ? '' : ` · ${world.mode.label}`;
+    if (stageNumber) text(ctx, `STAGE ${stageNumber}${mode}`, W - 12, 12, 10, mode ? world.mode.color : '#9fc6e8', 'right');
     if (continues > 0) text(ctx, `CONTINUE x${continues}`, W - 12, 70, 10, '#ff9a9a', 'right');
 
     // HP

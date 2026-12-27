@@ -9,6 +9,24 @@ export function loadHighScore() {
   }
 }
 
+// ระดับความยากที่เลือกไว้ (index ใน CONFIG.modes)
+export function loadMode() {
+  try {
+    const i = CONFIG.modes.findIndex((m) => m.id === localStorage.getItem(CONFIG.modeKey));
+    return i >= 0 ? i : CONFIG.defaultMode;
+  } catch {
+    return CONFIG.defaultMode;
+  }
+}
+
+export function saveMode(index) {
+  try {
+    localStorage.setItem(CONFIG.modeKey, CONFIG.modes[index].id);
+  } catch {
+    // storage ใช้ไม่ได้ — ข้ามไป
+  }
+}
+
 // ระดับเสียง 0–1
 export function loadVolume(key, fallback) {
   try {

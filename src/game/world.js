@@ -25,12 +25,25 @@ export class World {
     this.boss = null;
     this.bossDefeated = false;
     this.difficulty = DEFAULT_DIFFICULTY;
+    this.mode = CONFIG.modes[CONFIG.defaultMode];
+    this.bombing = false;
     this.time = 0;
     this.kills = 0; // ต่อด่าน
     this.totalKills = 0;
     this.respawnTimer = 0;
     this.damageFlash = 0;
     this.godInvincible = false; // God Mode: ไม่รับดาเมจ
+  }
+
+  // รวมความยากของด่านกับระดับที่ผู้เล่นเลือก
+  setDifficulty(stage, mode) {
+    this.mode = mode;
+    this.score.scale = mode.score;
+    this.difficulty = {
+      hp: stage.hp * mode.hp,
+      fireRate: stage.fireRate * mode.fireRate,
+      bulletSpeed: stage.bulletSpeed * mode.bulletSpeed,
+    };
   }
 
   // เริ่มเกมใหม่ทั้งหมด
@@ -97,7 +110,7 @@ export class World {
   }
 
   spawnBoss(def) {
-    this.boss = new Boss(def, this.difficulty);
+    this.boss = new Boss({ ...def, hp: Math.round(def.hp * this.mode.bossHp) }, this.difficulty);
     this.bossDefeated = false;
     return this.boss;
   }
@@ -136,8 +149,7 @@ export class World {
           p.weaponLevel++;
           label = p.weaponLevel === CONFIG.weapons.maxLevel ? 'MAX POWER!' : 'POWER UP';
         } else {
-          this.score.add(PC.maxedBonusScore);
-          label = `+${PC.maxedBonusScore}`;
+          label = `+${this.score.add(PC.maxedBonusScore)}`;
         }
         color = '#ffb347';
         break;
@@ -178,9 +190,11 @@ export class World {
     }
     this.score.add(cleared * 10);
 
+    this.bombing = true; // ทุ่นที่โดนระเบิดพิเศษไม่แตกเป็นวงกระสุน
     for (const e of this.enemies) {
       if (e.alive && e.y > -e.r) this.damageEnemy(e, CONFIG.bomb.damage, e.x, e.y);
     }
+    this.bombing = false;
     if (this.boss && this.boss.targetable) {
       this.damageBoss(CONFIG.bomb.damage * CONFIG.bomb.bossDamageRatio, this.boss.x, this.boss.y);
     }
@@ -212,16 +226,24 @@ export class World {
     this.fx?.floatText(e.x, e.y - 10, `${points}`, big ? '#ffd36b' : '#ffffff');
     this.fx?.shake(big ? 12 : 3);
     this.audio?.play(big ? 'bigExplosion' : 'explosion');
+    if (e.type === 'mine' && !this.bombing) this.mineBurst(e);
     if (e.forcedDrop) this.spawnPowerup(e.x, e.y, e.forcedDrop);
     else if (Math.random() < e.cfg.dropChance) this.spawnPowerup(e.x, e.y);
+  }
+
+  mineBurst(e) {
+    const { ringCount, ringSpeed } = e.cfg;
+    const offset = Math.random() * Math.PI * 2;
+    for (let i = 0; i < ringCount; i++) {
+      this.spawnEnemyBullet(e.x, e.y, offset + (i * Math.PI * 2) / ringCount, ringSpeed * this.difficulty.bulletSpeed, 'cyan');
+    }
   }
 
   damageBoss(damage, hx, hy) {
     const boss = this.boss;
     if (!boss || !boss.targetable) return;
     if (boss.hit(damage)) {
-      const points = boss.scoreValue;
-      this.score.add(points);
+      const points = this.score.add(boss.scoreValue);
       this.fx.floatText(boss.x, boss.y + 60, `BOSS DESTROYED  +${points}`, '#ffd36b', 16);
       boss.startDying(this);
     } else {
@@ -244,7 +266,7 @@ export class World {
       return;
     }
 
-    p.hp -= damage;
+    p.hp -= damage * this.mode.damage;
     p.flashTimer = 0.12;
     this.damageFlash = CONFIG.fx.damageFlashTime;
     this.fx?.shake(9);

@@ -9,6 +9,14 @@ export const CONFIG = {
   maxFrameTime: 0.25,
   maxPixelRatio: 2,
 
+  // ระดับความยาก: คูณทับ difficulty ของด่าน (damage = ดาเมจที่ผู้เล่นรับ, score = ตัวคูณคะแนน)
+  modes: [
+    { id: 'easy', label: 'ง่าย', color: '#7dffa0', hp: 0.8, bossHp: 0.8, fireRate: 0.7, bulletSpeed: 0.85, damage: 0.75, score: 0.7 },
+    { id: 'normal', label: 'ปกติ', color: '#ffcf6b', hp: 1, bossHp: 1, fireRate: 1, bulletSpeed: 1, damage: 1, score: 1 },
+    { id: 'hard', label: 'ยาก', color: '#ff7a7a', hp: 1.25, bossHp: 1.25, fireRate: 1.25, bulletSpeed: 1.15, damage: 1.25, score: 1.5 },
+  ],
+  defaultMode: 1,
+
   player: {
     speed: 300,
     hitRadius: 6, // hitbox เล็กกว่าตัวเครื่อง (สไตล์ shmup)
@@ -89,6 +97,7 @@ export const CONFIG = {
       dropChance: 0.1,
     },
     bomber: {
+      heavy: true, // ชนแล้วไม่ตายทันที
       hp: 180,
       speed: 50,
       radius: 40,
@@ -110,6 +119,34 @@ export const CONFIG = {
       turnRate: 2.2,
       dropChance: 0.08,
     },
+    // บินเข้ามาลอยลำยิงชุด แล้วถอยขึ้น
+    gunship: {
+      heavy: true,
+      hp: 70,
+      speed: 110,
+      radius: 22,
+      amplitude: 60,
+      frequency: 1.4,
+      hoverY: 150,
+      hoverTime: 6,
+      score: 400,
+      fireInterval: 1.8,
+      firstShotDelay: 1.2,
+      bulletSpeed: 210,
+      burstCount: 3,
+      burstGap: 0.13,
+      dropChance: 0.25,
+    },
+    // ทุ่นลอย ไม่ยิง แต่ถูกทำลายแล้วแตกเป็นวงกระสุน
+    mine: {
+      hp: 30,
+      speed: 60,
+      radius: 16,
+      score: 250,
+      ringCount: 8,
+      ringSpeed: 115,
+      dropChance: 0.06,
+    },
   },
 
   boss: {
@@ -128,6 +165,10 @@ export const CONFIG = {
     // เฉพาะบอส variant 3: ม่านกระสุนเต็มแถวมีช่องลอด (phase 0) และเรียก kamikaze คุ้มกัน (phase 2)
     curtain: { interval: 2.6, count: 15, gap: 3, speed: 120, gapJitter: 2 },
     escorts: { interval: 6, firstDelay: 1.5 },
+    // ท่าเฉพาะตัว: บอส 1 ปูพรมระเบิด, บอส 2 ดิ่งพุ่งชน, บอส 3 ลำแสงคู่ (phases = phase ที่ใช้ท่า)
+    carpet: { phases: [0, 2], interval: 3.2, count: 8, gap: 0.1, width: 190, speed: 150 },
+    dive: { phases: [1, 2], interval: 6, warn: 0.9, duration: 1.7, depth: 430, shedGap: 0.16, shedSpeed: 120 },
+    beam: { phases: [0, 2], interval: 5, warn: 1, duration: 1.1, offsetX: 78, halfWidth: 13, damage: 35 },
     dropsOnDeath: 4,
   },
 
@@ -191,6 +232,12 @@ export const CONFIG = {
     sfx: { x: 100, y: 386, w: 280, h: 46 },
     mute: { x: 100, y: 444, w: 280, h: 46 },
     quit: { x: 100, y: 502, w: 280, h: 46 },
+    // ปุ่มเลือกระดับความยากในหน้าแรก (ลำดับเดียวกับ modes)
+    modes: [
+      { x: 84, y: 408, w: 104, h: 34 },
+      { x: 188, y: 408, w: 104, h: 34 },
+      { x: 292, y: 408, w: 104, h: 34 },
+    ],
     sliderBar: { x: 215, w: 110 }, // ช่วงแถบเลื่อนใน music/sfx
     giveUp: { x: 140, y: 540, w: 200, h: 46 },
   },
@@ -203,6 +250,7 @@ export const CONFIG = {
   },
 
   storageKey: 'airforce-shooter-highscore',
+  modeKey: 'airforce-shooter-mode',
   mutedKey: 'airforce-shooter-muted',
   musicVolumeKey: 'airforce-shooter-music-volume',
   sfxVolumeKey: 'airforce-shooter-sfx-volume',

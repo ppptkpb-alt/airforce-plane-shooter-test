@@ -8,6 +8,7 @@ import { Hud } from '../ui/hud.js';
 import * as Screens from '../ui/screens.js';
 import { Audio } from '../core/audio.js';
 import { Ending } from '../ui/ending.js';
+import { loadMode, saveMode } from '../core/storage.js';
 import { Interpolator } from '../core/interpolate.js';
 
 const SC = CONFIG.stage;
@@ -50,6 +51,7 @@ export class Game {
     this.deathPhase = null;
     this.bossCheckpoint = false; // จบ intro แล้วข้ามไปบอสเลย (continue ตอนตายที่บอส)
     this.lastTick = 0;
+    this.modeIndex = loadMode();
     this.interpolator = new Interpolator();
     this.slider = null; // แถบปรับเสียงที่กำลังลาก: 'music' | 'sfx'
 
@@ -63,6 +65,26 @@ export class Game {
 
   get stage() {
     return STAGES[this.stageIndex];
+  }
+
+  get mode() {
+    return CONFIG.modes[this.modeIndex];
+  }
+
+  // เลือกระดับความยากในหน้าแรก (← → หรือแตะปุ่ม) — คืน true ถ้าการแตะครั้งนี้เป็นการเลือกระดับ
+  updateModeSelect() {
+    const { input } = this;
+    const tapped = MENU.modes.findIndex((r) => input.tapped(r));
+    let next = tapped >= 0 ? tapped : this.modeIndex;
+    if (input.pressed('left')) next--;
+    if (input.pressed('right')) next++;
+    next = Math.max(0, Math.min(CONFIG.modes.length - 1, next));
+    if (next !== this.modeIndex) {
+      this.modeIndex = next;
+      saveMode(next);
+      this.audio.play('tick');
+    }
+    return tapped >= 0;
   }
 
   setState(state) {
@@ -85,6 +107,7 @@ export class Game {
   // ---------------------------------------------------------------- flow
 
   newGame(stageIndex = 0) {
+    this.world.setDifficulty(STAGES[stageIndex].difficulty, this.mode);
     this.world.newGame();
     this.world.score.cheated = this.god;
     this.continues = 0;
@@ -96,7 +119,7 @@ export class Game {
     this.stageIndex = index;
     const stage = this.stage;
     this.world.clearStage();
-    this.world.difficulty = stage.difficulty;
+    this.world.setDifficulty(stage.difficulty, this.mode);
     this.world.player.respawn(SC.introTime);
     this.background.setTheme(stage.theme);
     this.waves.start(stage);
@@ -119,8 +142,7 @@ export class Game {
 
   stageCleared() {
     const w = this.world;
-    const bonus = STAGE_CLEAR_BONUS * (this.stageIndex + 1);
-    w.score.add(bonus);
+    const bonus = w.score.add(STAGE_CLEAR_BONUS * (this.stageIndex + 1));
     w.score.commit();
     this.summary = {
       stage: this.stageIndex + 1,
@@ -230,7 +252,7 @@ export class Game {
     switch (this.state) {
       case 'title':
         this.world.time += dt;
-        if (this.stateTime > TITLE_INPUT_LOCK && this.confirmPressed()) this.newGame();
+        if (!this.updateModeSelect() && this.stateTime > TITLE_INPUT_LOCK && this.confirmPressed()) this.newGame();
         break;
 
       case 'playing':
@@ -422,7 +444,7 @@ export class Game {
     if (this.state === 'title') {
       this.background.drawBack(ctx);
       this.background.drawFront(ctx);
-      Screens.drawTitle(ctx, this.world.time, this.world.score.highScore, touch);
+      Screens.drawTitle(ctx, this.world.time, this.world.score.highScore, touch, this.modeIndex);
       if (this.god) this.hud.drawGod(ctx, this.world, true);
       return;
     }

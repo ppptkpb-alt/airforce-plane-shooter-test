@@ -194,6 +194,16 @@ export class Audio {
     }
   }
 
+  // เสียงชาร์จเตือนก่อนบอสใช้ท่าใหญ่
+  sfx_charge(t) {
+    this.tone(t, 'sawtooth', 180, 900, 0.8, 0.12, 0.05);
+  }
+
+  sfx_beam(t) {
+    this.tone(t, 'sawtooth', 420, 160, 1, 0.2, 0.02);
+    this.noiseBurst(t, 1, 0.25, 'bandpass', 2200, 700);
+  }
+
   sfx_stageClear(t) {
     const notes = [523, 659, 784, 659, 784, 1047];
     notes.forEach((f, i) => this.tone(t + i * 0.12, 'triangle', f, f, 0.2, 0.2));

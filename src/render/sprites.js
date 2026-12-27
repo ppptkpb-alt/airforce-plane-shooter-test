@@ -2,6 +2,8 @@
 // เครื่องบินทุกลำวาดในพิกัด "หันหัวขึ้น" ที่จุด (0,0) แล้ว rotate ตามทิศทาง
 // เมื่อ flash = true จะใช้ palette สีขาว (hit flash)
 
+import { CONFIG } from '../config.js';
+
 const TAU = Math.PI * 2;
 
 const FLASH = {
@@ -18,6 +20,8 @@ const ENEMY_PAL = {
   fighter: { body: '#6c7a41', dark: '#3a4424', wing: '#7b8b4a', wingDark: '#4b5730', canopy: '#a8d8ff', accent: '#c0392b', light: '#a3b06a' },
   zigzag: { body: '#6f5390', dark: '#3e2c55', wing: '#8a6aa6', wingDark: '#4f3a6b', canopy: '#ff6b8a', accent: '#ffcf3a', light: '#b399cc' },
   bomber: { body: '#56636c', dark: '#2d363d', wing: '#64737d', wingDark: '#3c474f', glass: '#a9d8ff', accent: '#c0392b', light: '#8b9aa4' },
+  gunship: { body: '#3f6b6a', dark: '#1d3534', wing: '#4f8583', wingDark: '#2b4b4a', canopy: '#ffd36b', accent: '#ff8a3a', light: '#86b8b5' },
+  mine: { body: '#4a4f5c', dark: '#23262e', wing: '#6a7080', wingDark: '#343843', canopy: '#6ff3ff', accent: '#6ff3ff', light: '#9aa1b3' },
   kamikaze: { body: '#bd3a2f', dark: '#6e1b17', wing: '#de5246', wingDark: '#8e2a22', canopy: '#2a1414', accent: '#ffd23f', light: '#ff8a7a' },
 };
 
@@ -406,7 +410,66 @@ function drawKamikaze(ctx, e, time, P) {
   if (e.locking && Math.floor(time * 16) % 2 === 0) circle(ctx, 0, -10, 2.2, '#ffef5a');
 }
 
+// ใบพัดคู่ยกตัว ลำตัวสั้น ปืนหมุนตามเป้า
+function drawGunship(ctx, e, time, P) {
+  mirrored(ctx, (c) => {
+    c.moveTo(4, -6);
+    c.lineTo(20, -3);
+    c.lineTo(20, 4);
+    c.lineTo(4, 7);
+    c.closePath();
+  }, P.wing, P.dark);
+  ctx.beginPath();
+  ctx.moveTo(0, -20);
+  ctx.bezierCurveTo(8, -18, 9, -6, 7, 6);
+  ctx.lineTo(3, 22);
+  ctx.lineTo(-3, 22);
+  ctx.lineTo(-7, 6);
+  ctx.bezierCurveTo(-9, -6, -8, -18, 0, -20);
+  ctx.closePath();
+  ctx.fillStyle = hGrad(ctx, -8, 8, P.dark, P.light, P.dark);
+  ctx.fill();
+  ctx.fillStyle = P.wingDark;
+  ctx.fillRect(-8, 19, 16, 3);
+  ellipse(ctx, 0, -11, 4, 6, P.canopy);
+  for (const s of [-1, 1]) {
+    circle(ctx, s * 22, 0, 13, 'rgba(230,240,240,0.2)');
+    ctx.save();
+    ctx.translate(s * 22, 0);
+    ctx.rotate(time * 30 * s + e.seed);
+    ctx.fillStyle = P.dark;
+    ctx.fillRect(-12, -1, 24, 2);
+    ctx.restore();
+    circle(ctx, s * 22, 0, 3, P.accent);
+  }
+  ctx.save();
+  ctx.rotate(e.turretAngle - e.angle);
+  ctx.fillStyle = P.dark;
+  ctx.fillRect(-1.6, -15, 3.2, 12);
+  ctx.restore();
+  circle(ctx, 0, 0, 3.5, P.accent);
+}
+
+// ทุ่นระเบิดลอยฟ้า: หนาม 8 แฉก (= จำนวนกระสุนที่แตกออก) แกนกลางกระพริบ
+function drawMine(ctx, e, time, P) {
+  ctx.rotate(time * 0.8 + e.seed);
+  ctx.strokeStyle = P.light;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8;
+    ctx.moveTo(Math.cos(a) * 9, Math.sin(a) * 9);
+    ctx.lineTo(Math.cos(a) * 17, Math.sin(a) * 17);
+  }
+  ctx.stroke();
+  circle(ctx, 0, 0, 12, P.dark);
+  circle(ctx, 0, 0, 10, P.body);
+  circle(ctx, 0, 0, 4 + Math.sin(time * 8 + e.seed) * 1.5, P.accent);
+}
+
 const ENEMY_DRAW = {
+  gunship: drawGunship,
+  mine: drawMine,
   fighter: drawFighter,
   zigzag: drawZigzag,
   bomber: drawBomber,
@@ -423,6 +486,39 @@ export function drawEnemy(ctx, e, time) {
 }
 
 // ---------------------------------------------------------------- Boss
+
+// แถบเตือนท่าดิ่ง และลำแสง (วาดใต้ตัวบอส)
+export function drawBossHazards(ctx, b, time, height) {
+  if (b.state !== 'fight') return;
+  const blink = 0.5 + Math.sin(time * 24) * 0.5;
+  if (b.diveWarn > 0) {
+    ctx.fillStyle = `rgba(255,50,50,${0.12 + blink * 0.14})`;
+    ctx.fillRect(b.x - 106, b.y, 212, height - b.y);
+    ctx.fillStyle = 'rgba(255,90,90,0.8)';
+    ctx.fillRect(b.x - 106, b.y, 2, height - b.y);
+    ctx.fillRect(b.x + 104, b.y, 2, height - b.y);
+  }
+  if (b.beamWarn <= 0 && b.beamActive <= 0) return;
+  const { offsetX, halfWidth, duration } = CONFIG.boss.beam;
+  for (const s of [-1, 1]) {
+    const x = b.x + s * offsetX;
+    const y = b.y + 6;
+    if (b.beamActive <= 0) {
+      ctx.fillStyle = `rgba(255,58,240,${0.1 + blink * 0.15})`;
+      ctx.fillRect(x - halfWidth, y, halfWidth * 2, height - y);
+      ctx.fillStyle = 'rgba(255,170,250,0.9)';
+      ctx.fillRect(x - 1, y, 2, height - y);
+      continue;
+    }
+    const w = halfWidth * Math.min(1, (duration - b.beamActive) / 0.08 + 0.3);
+    ctx.fillStyle = 'rgba(255,58,240,0.35)';
+    ctx.fillRect(x - w * 1.5, y, w * 3, height - y);
+    ctx.fillStyle = 'rgba(255,120,245,0.9)';
+    ctx.fillRect(x - w, y, w * 2, height - y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - w * (0.4 + blink * 0.15), y, w * (0.8 + blink * 0.3), height - y);
+  }
+}
 
 export function drawBoss(ctx, b, time) {
   const base = BOSS_PAL[b.variant % BOSS_PAL.length];

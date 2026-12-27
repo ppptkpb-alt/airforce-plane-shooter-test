@@ -19,6 +19,7 @@ const HITBOXES_WIDE = [...HITBOXES, { x: -118, y: -18, r: 14 }, { x: 118, y: -18
 //   phase 0 (100–66%): spread — กระสุนกระจายรูปพัดเล็งผู้เล่น
 //   phase 1 (66–33%):  spiral — กระสุนหมุนเป็นเกลียว
 //   phase 2 (<33%):    aimed  — ยิงชุดเล็งตรงจากป้อมปืน + วงแหวนกระสุน
+// ท่าเฉพาะตัว: variant 0 ปูพรมระเบิดไล่จากปีกถึงปีก, 1 ดิ่งพุ่งชน (เตือนก่อน), 2 ลำแสงคู่จากปีก (เตือนก่อน)
 // variant 3 เพิ่ม: phase 0 ม่านกระสุนมีช่องลอด, phase 1 เกลียว 4 แขน, phase 2 เรียก kamikaze คุ้มกัน
 export class Boss {
   constructor(def, difficulty) {
@@ -47,6 +48,17 @@ export class Boss {
     this.deathBoomTimer = 0;
     this.curtainTimer = BC.curtain.interval;
     this.escortTimer = BC.escorts.firstDelay;
+    this.sweepAngle = 0;
+    this.carpetTimer = BC.carpet.interval * 0.6;
+    this.carpetLeft = 0;
+    this.carpetSide = 1;
+    this.diveTimer = BC.dive.interval * 0.4;
+    this.diveWarn = 0;
+    this.diveTime = -1; // -1 = ไม่ได้ดิ่ง
+    this.shedTimer = 0;
+    this.beamTimer = BC.beam.interval * 0.6;
+    this.beamWarn = 0;
+    this.beamActive = 0;
     this.hitboxes = this.variant >= 3 ? HITBOXES_WIDE : HITBOXES;
 
     this.turrets = [
@@ -78,6 +90,17 @@ export class Boss {
       if (dx * dx + dy * dy < rr * rr) return true;
     }
     return false;
+  }
+
+  get diving() {
+    return this.diveTime >= 0;
+  }
+
+  // โดนลำแสงคู่จากปีกหรือไม่
+  beamHits(x, y, r) {
+    if (this.beamActive <= 0 || y < this.y) return false;
+    const B = BC.beam;
+    return Math.abs(Math.abs(x - this.x) - B.offsetX) < B.halfWidth + r;
   }
 
   hit(damage) {
@@ -117,8 +140,12 @@ export class Boss {
   updateFight(dt, world) {
     // ส่ายไปมา (phase สุดท้ายเร็วขึ้น)
     const sweep = BC.sweepSpeed * (this.phase === 2 ? 1.5 : 1);
-    this.x = W / 2 + Math.sin(this.t * sweep) * BC.sweepRange;
-    this.y = BC.targetY + Math.sin(this.t * 1.3) * 12;
+    // หยุดส่ายตอนเตือน/ดิ่ง และช้าลงตอนยิงลำแสง เพื่อให้หลบได้ทัน
+    const pace = this.diveWarn > 0 || this.diving ? 0 : this.beamWarn > 0 || this.beamActive > 0 ? 0.4 : 1;
+    this.sweepAngle += sweep * pace * dt;
+    const dive = this.diving ? Math.sin((Math.PI * this.diveTime) / BC.dive.duration) * BC.dive.depth : 0;
+    this.x = W / 2 + Math.sin(this.sweepAngle) * BC.sweepRange;
+    this.y = BC.targetY + Math.sin(this.t * 1.3) * 12 + dive;
 
     // เปลี่ยน phase ตาม HP
     const ratio = this.hp / this.maxHp;
@@ -136,6 +163,10 @@ export class Boss {
       world.audio?.play('bigExplosion');
     }
 
+    // ท่าเฉพาะตัว — ระหว่างเตือน/ใช้ท่าใหญ่จะหยุดยิงปกติ
+    if (this.variant === 1 && this.updateDive(dt, world)) return;
+    if (this.variant === 2 && this.updateBeam(dt, world)) return;
+
     if (this.transition > 0) {
       this.transition -= dt;
       return;
@@ -146,6 +177,7 @@ export class Boss {
     if (this.phase === 0) this.patternSpread(dtFire, world);
     else if (this.phase === 1) this.patternSpiral(dtFire, world);
     else this.patternAimed(dtFire, world);
+    if (this.variant === 0) this.patternCarpet(dtFire, world);
     if (this.variant >= 3) {
       if (this.phase === 0) this.patternCurtain(dtFire, world);
       else if (this.phase === 2) this.summonEscorts(dt, world);
@@ -237,6 +269,84 @@ export class Boss {
         world.spawnEnemyBullet(this.x, this.y, offset + (k * TAU) / R.count, R.speed * this.speedMul, 'cyan', true);
       }
     }
+  }
+
+  // บอส 1: ทิ้งระเบิดเรียงจากปลายปีกข้างหนึ่งไปอีกข้าง สลับทิศทุกรอบ
+  patternCarpet(dt, world) {
+    const P = BC.carpet;
+    this.carpetTimer -= dt;
+    if (this.carpetTimer > 0) return;
+    if (this.carpetLeft === 0) {
+      if (!P.phases.includes(this.phase)) return;
+      this.carpetLeft = P.count;
+      this.carpetSide *= -1;
+    }
+    const k = (P.count - this.carpetLeft) / (P.count - 1) - 0.5; // -0.5 → 0.5
+    world.spawnEnemyBullet(this.x + k * P.width * this.carpetSide, this.y + 20, Math.PI / 2, P.speed * this.speedMul, 'red', true);
+    world.audio?.play('enemyShoot');
+    this.carpetLeft--;
+    this.carpetTimer = this.carpetLeft > 0 ? P.gap : P.interval;
+  }
+
+  // บอส 2: เตือนเป็นแถบแดง แล้วดิ่งลงมาตรงๆ โปรยกระสุนออกข้าง — คืน true ระหว่างใช้ท่า
+  updateDive(dt, world) {
+    const P = BC.dive;
+    if (this.diving) {
+      this.diveTime += dt;
+      if (this.diveTime >= P.duration) {
+        this.diveTime = -1;
+        return false;
+      }
+      this.shedTimer -= dt;
+      if (this.shedTimer <= 0) {
+        this.shedTimer = P.shedGap;
+        for (const s of [-1, 1]) {
+          world.spawnEnemyBullet(this.x + s * 90, this.y, s > 0 ? 0.35 : Math.PI - 0.35, P.shedSpeed * this.speedMul, 'cyan');
+        }
+      }
+      return true;
+    }
+    if (this.diveWarn > 0) {
+      this.diveWarn -= dt;
+      if (this.diveWarn <= 0) {
+        this.diveTime = 0;
+        this.shedTimer = 0.2;
+        world.audio?.play('bomb');
+      }
+      return true;
+    }
+    if (!P.phases.includes(this.phase) || this.transition > 0 || !world.player.alive) return false;
+    this.diveTimer -= dt;
+    if (this.diveTimer > 0) return false;
+    this.diveTimer = P.interval;
+    this.diveWarn = P.warn;
+    world.audio?.play('charge');
+    return true;
+  }
+
+  // บอส 3: เส้นเล็งที่ปีกสองข้าง แล้วยิงลำแสงลงล่าง (ช่องกลางและด้านนอกปลอดภัย) — คืน true ระหว่างใช้ท่า
+  updateBeam(dt, world) {
+    const P = BC.beam;
+    if (this.beamActive > 0) {
+      this.beamActive = Math.max(0, this.beamActive - dt);
+      return true;
+    }
+    if (this.beamWarn > 0) {
+      this.beamWarn -= dt;
+      if (this.beamWarn <= 0) {
+        this.beamActive = P.duration;
+        world.fx.shake(10);
+        world.audio?.play('beam');
+      }
+      return true;
+    }
+    if (!P.phases.includes(this.phase) || this.transition > 0 || !world.player.alive) return false;
+    this.beamTimer -= dt;
+    if (this.beamTimer > 0) return false;
+    this.beamTimer = P.interval;
+    this.beamWarn = P.warn;
+    world.audio?.play('charge');
+    return true;
   }
 
   // ม่านกระสุนแถวแนวนอนเต็มจอ ตกตรงลงมา เว้นช่องลอดใกล้ๆ ตำแหน่งผู้เล่น
